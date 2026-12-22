@@ -29,7 +29,7 @@
     "dev": "npm run build && npm install . -g && neuroloop",
     "build": "node build.mjs",
     "build:watch": "node build.mjs --watch",
-    "start": "PI_PACKAGE_DIR=$(pwd)/pi-pkg npx tsx src/main.ts",
+    "start": "npm run build && node dist/neuroloop.js",
     "postinstall": "patch-package || true",
     "prepublishOnly": "node build.mjs"
   },
