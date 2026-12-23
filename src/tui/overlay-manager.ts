@@ -6,8 +6,8 @@
  * (like the EXG sidebar) to coexist.
  */
 
-import type { TUI } from "@mariozechner/pi-tui";
-import { matchesKey, Key } from "@mariozechner/pi-tui";
+import type { TUI } from "@earendil-works/pi-tui";
+import { matchesKey, Key } from "@earendil-works/pi-tui";
 
 export interface ManagedOverlay {
 	id: string;

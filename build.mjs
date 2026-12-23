@@ -20,14 +20,14 @@ const watch = process.argv.includes("--watch");
 
 /** Packages that must stay external (native addons, large runtime deps). */
 const external = [
-	"@mariozechner/pi-coding-agent",
-	"@mariozechner/pi-tui",
-	"@mariozechner/pi-ai",
-	"@mariozechner/pi-agent-core",
+	"@earendil-works/pi-coding-agent",
+	"@earendil-works/pi-tui",
+	"@earendil-works/pi-ai",
+	"@earendil-works/pi-agent-core",
 	"@mariozechner/clipboard",
 	"@mariozechner/clipboard-darwin-arm64",
 	"@mariozechner/clipboard-darwin-universal",
-	"@sinclair/typebox",
+	"typebox",
 	"ws",
 	// Node built-ins are always external in platform:node mode, but list
 	// them explicitly to be safe.
@@ -45,7 +45,7 @@ const ctx = await build({
 	bundle: true,
 	platform: "node",
 	format: "esm",
-	target: "node20",
+	target: "node22",
 	outfile: "dist/neuroloop.js",
 	external,
 	define: {

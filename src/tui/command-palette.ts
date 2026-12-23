@@ -5,10 +5,10 @@
  * with descriptions, supports fuzzy filtering via pi-tui's SelectList.
  */
 
-import { Container, Text } from "@mariozechner/pi-tui";
-import type { TUI } from "@mariozechner/pi-tui";
-import { SelectList } from "@mariozechner/pi-tui";
-import type { Theme } from "@mariozechner/pi-coding-agent";
+import { Container, Text } from "@earendil-works/pi-tui";
+import type { TUI } from "@earendil-works/pi-tui";
+import { SelectList } from "@earendil-works/pi-tui";
+import type { Theme } from "@earendil-works/pi-coding-agent";
 
 export interface PaletteCommand {
 	name: string;

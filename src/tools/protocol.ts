@@ -15,8 +15,8 @@
  *   one step per phase, not bundled into a single long duration.
  */
 
-import { Type } from "@sinclair/typebox";
-import type { ToolDefinition } from "@mariozechner/pi-coding-agent";
+import { Type } from "typebox";
+import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { runNeuroSkill, createLabel } from "../neuroskill/run.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -100,7 +100,7 @@ WHEN TO CALL THIS TOOL — read before using:
 AVAILABLE PROTOCOL CATEGORIES (choose the best fit for the EXG):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Attention & Focus
-  • Theta-Beta Neurofeedback Anchor — high tbr / low focus / high adhd_index
+  • Theta-Beta Neurofeedback Anchor — high tbr / low focus
   • Focus Reset — scattered engagement, high cognitive_load mid-session
   • Cognitive Load Offload — cognitive_load > 0.7, end of deep work block
   • Working Memory Primer — low pac_theta_gamma, pre-task warm-up
@@ -108,26 +108,26 @@ Attention & Focus
   • Creativity Unlock — high beta, low rel_alpha, creative block
 
 Stress & Autonomic Regulation
-  • Box Breathing (4-4-4-4) — high bar / high anxiety_index / low relaxation
+  • Box Breathing (4-4-4-4) — high bar / low relaxation
   • Extended Exhale (4-7-8) — acute stress spike, high lf_hf_ratio
   • Cardiac Coherence (~6 breaths/min) — low rmssd (<30 ms) / high stress_index
   • Physiological Sigh — rapid overwhelm onset (1–3 cycles only)
 
 Emotional Regulation & Mood
-  • FAA Rebalancing — negative faa / high depression_index / low mood
-  • Mood Activation — depression_index > 40, flat mood, low engagement
+  • FAA Rebalancing — negative faa / low mood
+  • Mood Activation — flat mood, low engagement
   • Loving-Kindness (Metta) — loneliness, shame, grief, or low faa
-  • Emotional Discharge — high bipolar_index, extreme FAA swings, agitation
+  • Emotional Discharge — extreme FAA swings, agitation
 
 Relaxation & Alpha Promotion
   • Alpha Induction (open focus) — high bar, post-stress, low relaxation
   • Open Monitoring — low lzc (<40) / low integration / mental narrowing
-  • Relaxation Scan — high cortical arousal, migraine_index > 20
+  • Relaxation Scan — high cortical arousal
 
 Sleep & Circadian
   • Sleep Onset Wind-Down — insomnia_index > 50, drowsy end-of-day
   • Ultradian Reset (20-min rest) — mid-afternoon slump / post-90-min focus block
-  • Wake Reset / Alertness Boost — narcolepsy_index > 40 / wakefulness < 30
+  • Wake Reset / Alertness Boost — wakefulness < 30
 
 Body & Somatic
   • Progressive Muscle Relaxation — physical tension, insomnia_index high, high beta
@@ -145,11 +145,11 @@ Energy & Alertness
   • 4-Count Energising Breath — post-lunch dip / low engagement
 
 Migraine
-  • Cortical Quieting — migraine_index > 20
+  • Cortical Quieting — the user reports a migraine
   • Alpha-Reset — high bar / cortical hyperexcitability
 
 Energy & Alertness (extended)
-  • Wim Hof Breathwork — near-zero engagement / full system reset (⚠ not for epilepsy_risk > 30)
+  • Wim Hof Breathwork — near-zero engagement / full system reset (⚠ not for anyone with epilepsy)
   • Cold Exposure Micro-Protocol — autonomic torpor / low wakefulness / low bar
 
 Hemispheric Balance & Breathing
@@ -158,12 +158,12 @@ Hemispheric Balance & Breathing
 
 Deep Relaxation (Somatic)
   • Autogenic Training — chronic tension / high stress_index / difficulty releasing
-  • Havening Touch — acute emotional distress spike / high anxiety_index / trauma activation
+  • Havening Touch — acute emotional distress spike / trauma activation
   • Somatic Shaking — post-adrenaline / stored tension after stress spike
 
 Recovery & Rest
   • NSDR / Yoga Nidra — post-deep-work / high cognitive_load / mid-day restoration
-  • Power Nap Guidance — wakefulness < 30 / narcolepsy_index > 40 / extreme drowsiness
+  • Power Nap Guidance — wakefulness < 30 / extreme drowsiness
 
 Deep Meditation
   • Alpha-Theta Drift — low lzc + drowsiness / trauma integration / deep creativity
@@ -171,10 +171,10 @@ Deep Meditation
   • Gamma Entrainment (40 Hz) — schizophrenia_index > 30 / low integration / low rel_gamma
 
 Emotional Processing (extended)
-  • Gratitude Cascade — depression_index > 35 / low mood / low faa (positive memory activation)
+  • Gratitude Cascade — low mood / low faa (positive memory activation)
   • Peak State Anchor — focus > 0.75 + mood > 0.7 simultaneously — NLP state installation
-  • Freeze Response Completion — very low engagement (<0.2) + elevated anxiety_index
-  • Cognitive Defusion (ACT) — anxious rumination / stuck thought loops / high anxiety_index
+  • Freeze Response Completion — very low engagement (<0.2) + anxious freeze
+  • Cognitive Defusion (ACT) — anxious rumination / stuck thought loops
 
 Autonomic & Vagal
   • Vagal Toning (Humming / Gargling) — low rmssd (<25 ms) / low HRV / high stress_index
@@ -197,7 +197,7 @@ Neck & Cervical Relief
 Eye Exercises & Visual Recovery
   • 20-20-20 Vision Reset — any long screen session / high spectral_centroid (quick)
   • Full Eye Exercise Sequence — eye fatigue / >90 min screen time / visual tension
-  • Palming & Blink Recovery — dry eyes / eye burning / migraine_index elevated (quick)
+  • Palming & Blink Recovery — dry eyes / eye burning / reported migraine
 
 Morning Routines
   • Gentle Morning Wake-Up — low wakefulness (<50) at day start / mild grogginess
@@ -225,10 +225,10 @@ Bathroom & Movement Breaks (keep short and practical)
 
 Emotions — Extended Repertoire
   • Anger & Frustration Processing — high stress_index + high bar + agitation
-  • Grief & Loss Holding — low mood + low engagement + depression_index > 35
+  • Grief & Loss Holding — low mood + low engagement
   • Shame & Self-Compassion Break — negative faa + self-criticism / distinct from Metta
-  • Anxiety Surfing — high anxiety_index + urge to escape / ride the wave
-  • Fear Processing — anxiety_index high + freeze pattern (low engagement)
+  • Anxiety Surfing — urge to escape / ride the wave
+  • Fear Processing — reported fear or anxiety + freeze pattern (low engagement)
   • Envy & Comparison Alchemy — post-social-media low mood + negative faa
   • Excitement Regulation — very high engagement + high hr (arousal too hot)
   • Emotional Inventory (Check-In) — unknown/mixed state / session opening
@@ -239,7 +239,7 @@ Emotions — Extended Repertoire
   • Emotional Boundaries Reset — post-difficult conversation + high stress_index
 
 Music Protocols
-  • Mood-Match & Lift (ISO Principle) — low mood / depression_index > 30 / emotional inertia
+  • Mood-Match & Lift (ISO Principle) — low mood / emotional inertia
   • Focus Music Protocol — high cognitive_load / low focus / distraction-prone session
   • Energising Activation Playlist — low wakefulness / post-lunch dip / low engagement
   • Stress Discharge Playlist — high stress_index + charge needing cathartic outlet
@@ -247,7 +247,7 @@ Music Protocols
   • Binaural Beat Entrainment — target alpha / theta / gamma before cognitive work
   • Music-Breath Synchronisation — cardiac coherence variant using music BPM as pacer
   • Active Listening (Deep Listening) — low lzc / creative block / low integration
-  • Rhythm Grounding — anxiety / dissociation / freeze / high anxiety_index
+  • Rhythm Grounding — anxiety / dissociation / freeze
   • Singing / Vocal Toning — low rmssd / high stress / vagal activation + joy
   • Emotional Release with Music — grief / anger / unprocessed emotion needing discharge
 
@@ -259,7 +259,7 @@ Social Media & Digital Addiction
   • Dopamine Palette Reset — habitual checking / low baseline engagement / depleted dopamine
   • Notification Detox — high context-switching / low focus / attention fragmented
   • Mindful Social Media Session — intentional capped use with purpose and timer
-  • FOMO Defusion — anxiety about missing out / high anxiety_index / compulsive checking
+  • FOMO Defusion — anxiety about missing out / compulsive checking
   • Digital Sunset Protocol — insomnia_index elevated / pre-sleep screen use
   • Attention Restoration Walk — post-scroll / low lzc / attention depleted (go outside, no phone)
   • Values Reconnection — persistent comparison spiral / low mood / inadequacy after scrolling
@@ -273,17 +273,17 @@ Dietary Protocols
   • Eating Speed Reset — frequent post-meal drowsiness / bloating / overeating pattern
 
   Energy & Cognitive Performance Nutrition
-  • Post-Meal Energy Crash Protocol — drowsiness spike post-meal / wakefulness drop / narcolepsy_index mid-afternoon
+  • Post-Meal Energy Crash Protocol — drowsiness spike post-meal / wakefulness drop
   • Blood Sugar Stability Guide — low focus trending across session / energy crashes between meals
-  • Caffeine Timing Protocol — afternoon focus crash / anxiety_index elevated / coffee timing question
+  • Caffeine Timing Protocol — afternoon focus crash / coffee timing question
   • Pre-Focus Block Nutrition — before a planned deep work session / what to eat question
   • Cognitive Nutrition Briefing — general brain performance nutrition question
 
   Mood & Mental Health Nutrition
-  • Mood-Food Connection — depression_index > 35 / persistently low mood / gut-brain axis
+  • Mood-Food Connection — persistently low mood / gut-brain axis
   • Stress Eating Awareness — high stress_index + food craving spike / emotional eating
-  • Anti-Inflammatory Eating Guide — migraine_index > 20 / chronic stress / cognitive fog
-  • Gut-Brain Axis Reset — anxiety_index > 40 persisting / low mood / high lf_hf_ratio
+  • Anti-Inflammatory Eating Guide — chronic stress / cognitive fog
+  • Gut-Brain Axis Reset — low mood / high lf_hf_ratio
 
   Sleep & Evening Nutrition
   • Evening Eating Protocol — insomnia_index > 40 / late eating habit / poor sleep quality
@@ -297,7 +297,7 @@ Dietary Protocols
   Cravings & Compulsive Eating
   • Sugar Craving Surf — intense craving for sweet/processed food / stress-driven urge
   • Alcohol Awareness Protocol — high stress_index evening / insomnia_index elevated / user mentions drinking
-  • Ultra-Processed Food (UPF) Reset — persistent low mood / anxiety_index high / mostly packaged diet
+  • Ultra-Processed Food (UPF) Reset — persistent low mood / mostly packaged diet
 
 ═══════════════════════════════════════════════════════════════
 MANDATORY STEP STRUCTURE — follow this exactly:

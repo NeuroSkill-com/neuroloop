@@ -1,4 +1,4 @@
-import type { ProviderConfig } from "@mariozechner/pi-coding-agent";
+import type { ProviderConfig } from "@earendil-works/pi-coding-agent";
 import { readFileSync } from "node:fs";
 import { runNeuroSkill, discoverSkillServer, getSkillPort, getDaemonTokenPath } from "./neuroskill/index.ts";
 

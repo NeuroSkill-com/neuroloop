@@ -6,10 +6,10 @@
  * the popup shows a snapshot at open time for action selection.
  */
 
-import { Container, Text, SelectList } from "@mariozechner/pi-tui";
-import { truncateToWidth, visibleWidth } from "@mariozechner/pi-tui";
-import type { TUI, Component } from "@mariozechner/pi-tui";
-import type { Theme } from "@mariozechner/pi-coding-agent";
+import { Container, Text, SelectList } from "@earendil-works/pi-tui";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import type { TUI, Component } from "@earendil-works/pi-tui";
+import type { Theme } from "@earendil-works/pi-coding-agent";
 
 // ---------------------------------------------------------------------------
 // Types

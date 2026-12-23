@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+
+- Moved to the pi agent packages' new home, `@earendil-works/pi-coding-agent` / `pi-tui` / `pi-ai` 1.11 (from `@mariozechner/*` 0.64, which is deprecated and has unfixed security advisories). Models and API keys now go through pi's `ModelRuntime`, sessions through its session runtime, so `/new`, `/resume` and `/fork` rebuild neuroloop's skills and context for the session's directory.
+- Tool parameter schemas use `typebox` 1.x, the version pi bundles (was `@sinclair/typebox` 0.34).
+- The model picker patch is re-made for pi 1.11: every model is listed, those without an API key dimmed and marked "(no key)".
+- Requires Node.js 22.19 or newer, as pi 1.11 does (was 20).
+
+### Removed
+
+- Neurological correlate indices: the EXG panel no longer shows the migraine index, and the protocol guide no longer triggers on depression, anxiety, ADHD, bipolar, narcolepsy, migraine or epilepsy-risk indices (the NeuroSkill app does not compute most of them). Protocols keep their other triggers, such as a user reporting a migraine. The README and METRICS.md no longer list them.
+
+### Fixed
+
+- `npm start` builds and runs `dist/neuroloop.js`; it pointed at a `pi-pkg/` directory removed in 0.0.4 and an undeclared `tsx`.
+- `homepage` points at https://neuroloop.io (was misspelled).
+
+---
+
+## [0.1.2] — 2026-04-14
+
+### Added
+
+- `/llm` panel: pick, download and select models, start/stop the server, connect to a local or remote Skill LLM, check model fit (RAM/VRAM) and show the active route with fallbacks.
+- NeuroLoop logo in the TUI.
+
+---
+
+## [0.1.1] — 2026-04-14
+
+### Added
+
+- TUI: command palette, overlay panels, toasts, themes (`/theme`) and a render scheduler.
+- Command list covering `/calibrate`, `/compare`, `/exg`, `/health`, `/key`, `/label`, `/labels`, `/llm` and more.
+- Patch for `@mariozechner/pi-coding-agent` 0.64.0 (applied by `patch-package` on install).
+
+### Changed
+
+- README rewritten around the new TUI.
+
+---
+
+## [0.1.0] — 2026-04-13
+
+### Added
+
+- Response compression (`standard` by default, `strong`, or `off`) to cut token usage; see `COMPRESSION.md`.
+- `/config [compression <mode> | device <gpu|cpu>]`, `/connect` to a NeuroSkill server, and `/llm` server control.
+
+### Fixed
+
+- NeuroSkill CLI integration (`src/neuroskill`).
+
+---
+
 ## [0.0.15] — 2026-04-02
 
 ### Fixed

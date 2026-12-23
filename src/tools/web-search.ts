@@ -5,8 +5,8 @@
  * a structured list of { title, url, snippet }.
  */
 
-import { Type } from "@sinclair/typebox";
-import type { ToolDefinition } from "@mariozechner/pi-coding-agent";
+import { Type } from "typebox";
+import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 
 const DDG_LITE = "https://lite.duckduckgo.com/lite/";
 const DEFAULT_K = 8;

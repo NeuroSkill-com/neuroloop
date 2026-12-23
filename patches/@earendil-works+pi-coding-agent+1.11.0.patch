@@ -1,0 +1,114 @@
+diff --git a/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/components/model-selector.js b/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/components/model-selector.js
+index fb7108b..b4055d5 100644
+--- a/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/components/model-selector.js
++++ b/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/components/model-selector.js
+@@ -66,7 +66,7 @@ export class ModelSelectorComponent extends Container {
+             this.addChild(this.scopeHintText);
+         }
+         else {
+-            const hintText = "Only showing models from configured providers. Use /login to add providers.";
++            const hintText = "Models without API keys shown dimmed — select to try anyway (/key or /login adds one)";
+             this.addChild(new Text(theme.fg("warning", hintText), 0, 0));
+         }
+         this.addChild(new Spacer(1));
+@@ -103,10 +103,13 @@ export class ModelSelectorComponent extends Container {
+         void this.refreshModels();
+     }
+     loadModelsFromSnapshot() {
+-        const models = this.modelRuntime.getAvailableSnapshot().map((model) => ({
++        // All models (built-in + custom), including those without auth.
++        const availableKeys = new Set(this.modelRuntime.getAvailableSnapshot().map((model) => `${model.provider}\0${model.id}`));
++        const models = this.modelRuntime.getModels().map((model) => ({
+             provider: model.provider,
+             id: model.id,
+             model,
++            available: availableKeys.has(`${model.provider}\0${model.id}`),
+         }));
+         this.allModels = this.sortModels(models);
+         this.scopedModels = this.scopedModels.map((scoped) => {
+@@ -183,7 +186,7 @@ export class ModelSelectorComponent extends Container {
+     }
+     sortModels(models) {
+         const sorted = [...models];
+-        // Sort: current model first, default model second, then by provider.
++        // Sort: current model first, default model second, available before unavailable, then by provider.
+         sorted.sort((a, b) => {
+             const aIsCurrent = modelsAreEqual(this.currentModel, a.model);
+             const bIsCurrent = modelsAreEqual(this.currentModel, b.model);
+@@ -197,6 +200,10 @@ export class ModelSelectorComponent extends Container {
+                 return -1;
+             if (!aIsDefault && bIsDefault)
+                 return 1;
++            const aAvail = a.available !== false ? 0 : 1;
++            const bAvail = b.available !== false ? 0 : 1;
++            if (aAvail !== bAvail)
++                return aAvail - bAvail;
+             return a.provider.localeCompare(b.provider);
+         });
+         return sorted;
+@@ -276,12 +283,14 @@ export class ModelSelectorComponent extends Container {
+             const defaultBadge = isDefault ? theme.fg("muted", " · default") : "";
+             const cursor = isSelected ? theme.fg("accent", "→ ") : "  ";
+             const currentMarker = isCurrent ? theme.fg("accent", "✓ ") : "  ";
+-            const modelText = isSelected ? theme.fg("accent", item.id) : item.id;
++            const isAvailable = item.available !== false;
++            const modelText = isSelected ? theme.fg("accent", item.id) : isAvailable ? item.id : theme.fg("muted", item.id);
++            const noKey = isAvailable ? "" : theme.fg("muted", " (no key)");
+             const name = getDistinctModelName({ id: item.id, name: item.model.name });
+             const nameText = name ? theme.fg("muted", ` (${name})`) : "";
+             const labelText = item.model.label ? theme.fg("muted", ` · ${item.model.label}`) : "";
+             const providerBadge = theme.fg("muted", `[${item.provider}]`);
+-            const line = `${cursor}${currentMarker}${modelText}${nameText}${labelText} ${providerBadge}${defaultBadge}`;
++            const line = `${cursor}${currentMarker}${modelText}${nameText}${labelText} ${providerBadge}${defaultBadge}${noKey}`;
+             this.listContainer.addChild(new Text(line, 0, 0));
+         }
+         // Add scroll indicator if needed
+diff --git a/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/interactive-mode.js b/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/interactive-mode.js
+index 6ceab4a..77f5b30 100644
+--- a/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/interactive-mode.js
++++ b/node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/interactive-mode.js
+@@ -572,7 +572,7 @@ export class InteractiveMode {
+             modelCommand.getArgumentCompletions = (prefix) => {
+                 const models = this.session.scopedModels.length > 0
+                     ? this.session.scopedModels.map((s) => s.model)
+-                    : this.session.modelRuntime.getAvailableSnapshot();
++                    : this.session.modelRuntime.getModels();
+                 return createFuzzyAutocompleteItems([...models], prefix, getModelSearchText, (model) => ({
+                     value: `${model.provider}/${model.id}`,
+                     label: model.id,
+@@ -4618,7 +4618,7 @@ export class InteractiveMode {
+     async findExactModelMatch(searchTerm) {
+         const cachedModels = this.session.scopedModels.length > 0
+             ? this.session.scopedModels.map((scoped) => scoped.model)
+-            : [...this.session.modelRuntime.getAvailableSnapshot()];
++            : [...this.session.modelRuntime.getModels()];
+         const cachedMatch = findExactModelReferenceMatch(searchTerm, cachedModels);
+         if (cachedMatch || this.session.scopedModels.length > 0)
+             return cachedMatch;
+@@ -4646,7 +4646,7 @@ export class InteractiveMode {
+         finally {
+             clearTimeout(timeout);
+         }
+-        return findExactModelReferenceMatch(searchTerm, [...this.session.modelRuntime.getAvailableSnapshot()]);
++        return findExactModelReferenceMatch(searchTerm, [...this.session.modelRuntime.getModels()]);
+     }
+     /** Update the footer's available provider count from the current snapshot without refreshing catalogs. */
+     updateAvailableProviderCount() {
+@@ -4755,7 +4755,7 @@ export class InteractiveMode {
+         });
+     }
+     showModelsSelector() {
+-        let availableModels = [...this.session.modelRuntime.getAvailableSnapshot()];
++        let availableModels = [...this.session.modelRuntime.getModels()];
+         let availableModelIds = new Set(availableModels.map((model) => `${model.provider}/${model.id}`));
+         const configuredPatterns = this.settingsManager.getEnabledModels();
+         const sessionScopedModels = this.session.scopedModels;
+@@ -4825,7 +4825,7 @@ export class InteractiveMode {
+                 .then((result) => {
+                 if (disposed)
+                     return;
+-                availableModels = [...this.session.modelRuntime.getAvailableSnapshot()];
++                availableModels = [...this.session.modelRuntime.getModels()];
+                 availableModelIds = new Set(availableModels.map((model) => `${model.provider}/${model.id}`));
+                 if (!selectionChanged && sessionScopedModels.length === 0) {
+                     currentEnabledIds = configuredEnabledIds(availableModels);

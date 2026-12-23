@@ -7,7 +7,7 @@
  * - Force render on significant state changes (connect/disconnect)
  */
 
-import type { TUI } from "@mariozechner/pi-tui";
+import type { TUI } from "@earendil-works/pi-tui";
 
 export interface RenderScheduler {
 	/** Request a render due to data change (debounced at 16ms). */

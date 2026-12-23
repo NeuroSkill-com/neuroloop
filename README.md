@@ -2,7 +2,7 @@
 
 **NeuroLoop** is a BCI-aware AI coding and life companion powered by real-time consumer EXG devices. It reads brainwaves and physiology continuously and uses that live biometric data to inform every response — adapting its tone, offering guided protocols, and labelling meaningful mental states as they happen.
 
-NeuroLoop™ runs on top of the [pi coding agent](https://github.com/mariozechner/pi-coding-agent) framework and communicates with the [NeuroSkill™](https://neuroskill.com) State of Mind BCI server, which exposes a local WebSocket API for real-time neural data.
+NeuroLoop™ runs on top of the [pi coding agent](https://github.com/earendil-works/pi) framework and communicates with the [NeuroSkill™](https://neuroskill.com) State of Mind BCI server, which exposes a local WebSocket API for real-time neural data.
 
 ### Supported Devices
 
@@ -53,7 +53,7 @@ NeuroSkill also supports **remote LSL over encrypted iroh QUIC tunnels** (`rlsl-
 - 🧩 **In-TUI model configuration** — create/update `~/.neuroloop/models.json` interactively (`/model-config add`) or open it in your system editor (`/model-config open`)
 - 🗂️ **Update visibility** — startup changelog card (shown once per version), `/updates`, and live version route/status commands (`/version`, `/llm route`)
 - 🛡️ **Cross-platform** — works on macOS, Linux, and Windows (cross-platform port discovery, shell escaping, file permissions)
-- 🔒 **Safety hardened** — SSRF protection on web tools, shell injection prevention, bounded memory/protocol limits, restrictive file permissions, Node ≥ 20 enforced at startup
+- 🔒 **Safety hardened** — SSRF protection on web tools, shell injection prevention, bounded memory/protocol limits, restrictive file permissions, Node ≥ 22.19 enforced at startup
 
 ---
 
@@ -63,7 +63,7 @@ NeuroSkill also supports **remote LSL over encrypted iroh QUIC tunnels** (`rlsl-
 npx neuroloop
 ```
 
-Requires Node.js ≥ 20 (enforced at startup). The NeuroSkill™ EXG server must be running and a supported EXG device connected for live biometric features (see [Supported Devices](#supported-devices) above).
+Requires Node.js ≥ 22.19 (enforced at startup). The NeuroSkill™ EXG server must be running and a supported EXG device connected for live biometric features (see [Supported Devices](#supported-devices) above).
 
 ---
 
@@ -233,7 +233,7 @@ NeuroLoop exposes 40+ neuroscientific metrics derived from the Muse headset, inc
 - Consciousness metrics: LZC, Wakefulness, Information Integration
 - PPG / HRV: Heart Rate, RMSSD, SDNN, pNN50, LF/HF Ratio, SpO₂, Baevsky Stress Index
 - Sleep staging: Wake / N1 / N2 / N3 / REM
-- Extended indices: Depression, Anxiety, Bipolar, ADHD, Migraine, Narcolepsy, Insomnia, Epilepsy risk, Mu Suppression
+- Extended indices: Mu Suppression
 
 > ⚠️ **Research Use Only.** All metrics are experimental outputs from consumer-grade EXG hardware. They are not validated clinical measurements, not FDA/CE-cleared, and must not be used for diagnosis or treatment.
 
@@ -290,7 +290,7 @@ Agent data is stored under `~/.neuroloop/` (sessions, auth, settings, models, po
 - **Shell injection prevention** — on Windows, all CLI arguments are escaped before passing to `cmd.exe` (`shell: true`); on Unix, `execFile` is used without a shell
 - **Bounded resources** — memory file capped at 512 KB; protocol steps capped at 200 with max 5 min/step; stdout buffer set to 8 MB
 - **Fetch timeout** — `web_fetch` has a hard 30s timeout via `AbortSignal.any()` in addition to the caller's cancellation signal
-- **Node version gate** — startup rejects Node < 20 with a clear error (required for `AbortSignal.any()`, `AbortSignal.timeout()`, global `fetch`)
+- **Node version gate** — startup rejects Node < 22.19 with a clear error (required by the pi agent packages)
 - **PID sanitization** — neuroskill's `lsof` fallback validates `pgrep` output is numeric before interpolating into shell commands
 - **Server identity validation** — port discovery probe checks the `/health` JSON response structure, not just HTTP 200
 - **Dependency auditing** — zero known vulnerabilities (`npm audit`)

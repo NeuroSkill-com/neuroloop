@@ -7,7 +7,7 @@
     "Eugene Hauptmann <eugenehp@mit.edu>"
   ],
   "repository": "https://github.com/NeuroSkill-com/neuroloop",
-  "homepage": "https://neurloop.io",
+  "homepage": "https://neuroloop.io",
   "license": "GPL-3.0-only",
   "description": "NeuroLoop™ – EXG-aware coding agent — run `npx neuroloop` to start",
   "type": "module",
@@ -29,24 +29,24 @@
     "dev": "npm run build && npm install . -g && neuroloop",
     "build": "node build.mjs",
     "build:watch": "node build.mjs --watch",
-    "start": "PI_PACKAGE_DIR=$(pwd)/pi-pkg npx tsx src/main.ts",
+    "start": "npm run build && node dist/neuroloop.js",
     "postinstall": "patch-package || true",
     "prepublishOnly": "node build.mjs"
   },
   "dependencies": {
-    "@mariozechner/pi-coding-agent": "^0.64.0",
-    "@mariozechner/pi-tui": "^0.64.0",
-    "@sinclair/typebox": "^0.34.48",
+    "@earendil-works/pi-coding-agent": "^1.11.0",
+    "@earendil-works/pi-tui": "^1.11.0",
+    "typebox": "^1.4.12",
     "ws": "^8.0.0"
   },
   "devDependencies": {
-    "@mariozechner/pi-ai": "^0.64.0",
+    "@earendil-works/pi-ai": "^1.11.0",
     "@types/node": "^25.3.3",
     "esbuild": "^0.27.3",
     "patch-package": "^8.0.1",
     "typescript": "^6.0.2"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.19"
   }
 }

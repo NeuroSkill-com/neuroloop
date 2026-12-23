@@ -6,25 +6,25 @@ import { homedir as homedir10 } from "node:os";
 import { basename, dirname as dirname5, join as join10, relative } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import {
-  AuthStorage,
   createAgentSession,
+  createAgentSessionRuntime,
   DefaultResourceLoader,
   InteractiveMode,
-  ModelRegistry,
+  ModelRuntime,
   createSyntheticSourceInfo,
   SessionManager,
   SettingsManager
-} from "@mariozechner/pi-coding-agent";
+} from "@earendil-works/pi-coding-agent";
 
 // src/neuroloop.ts
 import { existsSync as existsSync9, mkdirSync as mkdirSync8, readFileSync as readFileSync9, writeFileSync as writeFileSync6 } from "node:fs";
 import { homedir as homedir9 } from "node:os";
 import { dirname as dirname4, join as join9 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-import { Container as Container4, Markdown, Spacer } from "@mariozechner/pi-tui";
-import { truncateToWidth as truncateToWidth4, visibleWidth as visibleWidth4 } from "@mariozechner/pi-tui";
-import { Type as Type4 } from "@sinclair/typebox";
-import { getMarkdownTheme } from "@mariozechner/pi-coding-agent";
+import { Container as Container4, Markdown, Spacer } from "@earendil-works/pi-tui";
+import { truncateToWidth as truncateToWidth4, visibleWidth as visibleWidth4 } from "@earendil-works/pi-tui";
+import { Type as Type4 } from "typebox";
+import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 
 // src/tui/themes.ts
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -323,8 +323,8 @@ function resetToastCooldowns() {
 }
 
 // src/tui/command-palette.ts
-import { Container, Text } from "@mariozechner/pi-tui";
-import { SelectList } from "@mariozechner/pi-tui";
+import { Container, Text } from "@earendil-works/pi-tui";
+import { SelectList } from "@earendil-works/pi-tui";
 function createCommandPalette(tui, theme, opts) {
   let commands = opts.commands;
   let overlayHandle = null;
@@ -440,8 +440,8 @@ function createRenderScheduler(tui) {
 }
 
 // src/tui/overlay-panel.ts
-import { Container as Container2, Text as Text2 } from "@mariozechner/pi-tui";
-import { truncateToWidth } from "@mariozechner/pi-tui";
+import { Container as Container2, Text as Text2 } from "@earendil-works/pi-tui";
+import { truncateToWidth } from "@earendil-works/pi-tui";
 var SPARK_CHARS = "\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588";
 function sparkline(values, width = 20) {
   if (!values.length) return "";
@@ -600,7 +600,7 @@ function createExgPanel(tui, theme, state) {
 }
 
 // src/tui/overlay-manager.ts
-import { matchesKey, Key } from "@mariozechner/pi-tui";
+import { matchesKey, Key } from "@earendil-works/pi-tui";
 function createOverlayManager() {
   const overlays = /* @__PURE__ */ new Map();
   const showOrder = [];
@@ -696,7 +696,7 @@ function createOverlayManager() {
 }
 
 // src/tui/logo.ts
-import { truncateToWidth as truncateToWidth2, visibleWidth as visibleWidth2 } from "@mariozechner/pi-tui";
+import { truncateToWidth as truncateToWidth2, visibleWidth as visibleWidth2 } from "@earendil-works/pi-tui";
 var LOGO_ART_RAW = [
   "\u2588\u2588\u2588\u2557   \u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2557   \u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2557     \u2588\u2588\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2588\u2588\u2588\u2588\u2557 \u2588\u2588\u2588\u2588\u2588\u2588\u2557",
   "\u2588\u2588\u2588\u2588\u2557  \u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255D\u2588\u2588\u2551   \u2588\u2588\u2551\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2554\u2550\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2551    \u2588\u2588\u2554\u2550\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2554\u2550\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2554\u2550\u2550\u2588\u2588\u2557",
@@ -768,8 +768,8 @@ function renderTagline(width, theme, version) {
 }
 
 // src/tui/llm-panel.ts
-import { SelectList as SelectList2 } from "@mariozechner/pi-tui";
-import { truncateToWidth as truncateToWidth3, visibleWidth as visibleWidth3 } from "@mariozechner/pi-tui";
+import { SelectList as SelectList2 } from "@earendil-works/pi-tui";
+import { truncateToWidth as truncateToWidth3, visibleWidth as visibleWidth3 } from "@earendil-works/pi-tui";
 var HOTPINK = "\x1B[38;2;255;20;147m";
 var RST = "\x1B[0m";
 var BORDER_COLOR = "\x1B[38;2;140;100;180m";
@@ -1505,13 +1505,13 @@ function detectSignals(lp) {
       /brain.?food|glucose|intermittent.?fast|keto\b|vegan\b/,
       /hydrat|dehydrat|energy.?drink|nootropic|supplement\b/
     ),
-    /** Chronic pain, headaches, physical discomfort, body tension. */
+    /** Chronic pain, physical discomfort, body tension. */
     pain: any(
       lp,
       /\bpain\b|\bhurt(ing)?\b|\bdiscomfort\b|\bache\b|\bsore\b/,
       /chronic.?pain|\binflammation\b|body.?tension|muscle.?tension/,
       /back.?pain|neck.?pain|shoulder.?pain|jaw.?tension/,
-      /tension.?headache|cluster.?headache|sinus.?pain/
+      /sinus.?pain/
     ),
     /** Travel, jet lag, circadian rhythm disruption. */
     travel: any(
@@ -2411,7 +2411,7 @@ function localModelEntry(id, opts = {}) {
     }
   };
 }
-async function registerSkillLlmProvider(modelRegistry2) {
+async function registerSkillLlmProvider(modelRegistry) {
   try {
     const discoveredPort = await discoverSkillServer();
     if (!discoveredPort) return false;
@@ -2468,7 +2468,7 @@ async function registerSkillLlmProvider(modelRegistry2) {
     } catch {
     }
     if (models.length === 0) return false;
-    modelRegistry2.registerProvider("skill-llm", {
+    modelRegistry.registerProvider("skill-llm", {
       baseUrl: `${baseUrl}/v1`,
       apiKey: loadToken() || "SKILL_LLM_API_KEY",
       api: "openai-completions",
@@ -2612,7 +2612,7 @@ function writeMemory(content, mode2, path = MEMORY_PATH) {
 }
 
 // src/tools/web-fetch.ts
-import { Type } from "@sinclair/typebox";
+import { Type } from "typebox";
 var DEFAULT_MAX_CHARS = 12e3;
 function isPrivateUrl(urlStr) {
   try {
@@ -2703,7 +2703,7 @@ ${body.slice(0, 500)}`
 };
 
 // src/tools/web-search.ts
-import { Type as Type2 } from "@sinclair/typebox";
+import { Type as Type2 } from "typebox";
 var DDG_LITE = "https://lite.duckduckgo.com/lite/";
 var DEFAULT_K = 8;
 function parseDdgLite(html) {
@@ -2801,7 +2801,7 @@ var webSearchTool = {
 };
 
 // src/tools/protocol.ts
-import { Type as Type3 } from "@sinclair/typebox";
+import { Type as Type3 } from "typebox";
 function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -2855,7 +2855,7 @@ WHEN TO CALL THIS TOOL \u2014 read before using:
 AVAILABLE PROTOCOL CATEGORIES (choose the best fit for the EXG):
 \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501
 Attention & Focus
-  \u2022 Theta-Beta Neurofeedback Anchor \u2014 high tbr / low focus / high adhd_index
+  \u2022 Theta-Beta Neurofeedback Anchor \u2014 high tbr / low focus
   \u2022 Focus Reset \u2014 scattered engagement, high cognitive_load mid-session
   \u2022 Cognitive Load Offload \u2014 cognitive_load > 0.7, end of deep work block
   \u2022 Working Memory Primer \u2014 low pac_theta_gamma, pre-task warm-up
@@ -2863,26 +2863,26 @@ Attention & Focus
   \u2022 Creativity Unlock \u2014 high beta, low rel_alpha, creative block
 
 Stress & Autonomic Regulation
-  \u2022 Box Breathing (4-4-4-4) \u2014 high bar / high anxiety_index / low relaxation
+  \u2022 Box Breathing (4-4-4-4) \u2014 high bar / low relaxation
   \u2022 Extended Exhale (4-7-8) \u2014 acute stress spike, high lf_hf_ratio
   \u2022 Cardiac Coherence (~6 breaths/min) \u2014 low rmssd (<30 ms) / high stress_index
   \u2022 Physiological Sigh \u2014 rapid overwhelm onset (1\u20133 cycles only)
 
 Emotional Regulation & Mood
-  \u2022 FAA Rebalancing \u2014 negative faa / high depression_index / low mood
-  \u2022 Mood Activation \u2014 depression_index > 40, flat mood, low engagement
+  \u2022 FAA Rebalancing \u2014 negative faa / low mood
+  \u2022 Mood Activation \u2014 flat mood, low engagement
   \u2022 Loving-Kindness (Metta) \u2014 loneliness, shame, grief, or low faa
-  \u2022 Emotional Discharge \u2014 high bipolar_index, extreme FAA swings, agitation
+  \u2022 Emotional Discharge \u2014 extreme FAA swings, agitation
 
 Relaxation & Alpha Promotion
   \u2022 Alpha Induction (open focus) \u2014 high bar, post-stress, low relaxation
   \u2022 Open Monitoring \u2014 low lzc (<40) / low integration / mental narrowing
-  \u2022 Relaxation Scan \u2014 high cortical arousal, headache_index > 30
+  \u2022 Relaxation Scan \u2014 high cortical arousal
 
 Sleep & Circadian
   \u2022 Sleep Onset Wind-Down \u2014 insomnia_index > 50, drowsy end-of-day
   \u2022 Ultradian Reset (20-min rest) \u2014 mid-afternoon slump / post-90-min focus block
-  \u2022 Wake Reset / Alertness Boost \u2014 narcolepsy_index > 40 / wakefulness < 30
+  \u2022 Wake Reset / Alertness Boost \u2014 wakefulness < 30
 
 Body & Somatic
   \u2022 Progressive Muscle Relaxation \u2014 physical tension, insomnia_index high, high beta
@@ -2899,12 +2899,12 @@ Energy & Alertness
   \u2022 Kapalabhati Energiser \u2014 low engagement / sluggish cognition / low wakefulness
   \u2022 4-Count Energising Breath \u2014 post-lunch dip / low engagement
 
-Headache & Migraine
-  \u2022 Cortical Quieting \u2014 headache_index > 30 / migraine_index > 20
-  \u2022 Alpha-Reset for Headache \u2014 headache_index rising / cortical hyperexcitability
+Migraine
+  \u2022 Cortical Quieting \u2014 the user reports a migraine
+  \u2022 Alpha-Reset \u2014 high bar / cortical hyperexcitability
 
 Energy & Alertness (extended)
-  \u2022 Wim Hof Breathwork \u2014 near-zero engagement / full system reset (\u26A0 not for epilepsy_risk > 30)
+  \u2022 Wim Hof Breathwork \u2014 near-zero engagement / full system reset (\u26A0 not for anyone with epilepsy)
   \u2022 Cold Exposure Micro-Protocol \u2014 autonomic torpor / low wakefulness / low bar
 
 Hemispheric Balance & Breathing
@@ -2913,12 +2913,12 @@ Hemispheric Balance & Breathing
 
 Deep Relaxation (Somatic)
   \u2022 Autogenic Training \u2014 chronic tension / high stress_index / difficulty releasing
-  \u2022 Havening Touch \u2014 acute emotional distress spike / high anxiety_index / trauma activation
+  \u2022 Havening Touch \u2014 acute emotional distress spike / trauma activation
   \u2022 Somatic Shaking \u2014 post-adrenaline / stored tension after stress spike
 
 Recovery & Rest
   \u2022 NSDR / Yoga Nidra \u2014 post-deep-work / high cognitive_load / mid-day restoration
-  \u2022 Power Nap Guidance \u2014 wakefulness < 30 / narcolepsy_index > 40 / extreme drowsiness
+  \u2022 Power Nap Guidance \u2014 wakefulness < 30 / extreme drowsiness
 
 Deep Meditation
   \u2022 Alpha-Theta Drift \u2014 low lzc + drowsiness / trauma integration / deep creativity
@@ -2926,10 +2926,10 @@ Deep Meditation
   \u2022 Gamma Entrainment (40 Hz) \u2014 schizophrenia_index > 30 / low integration / low rel_gamma
 
 Emotional Processing (extended)
-  \u2022 Gratitude Cascade \u2014 depression_index > 35 / low mood / low faa (positive memory activation)
+  \u2022 Gratitude Cascade \u2014 low mood / low faa (positive memory activation)
   \u2022 Peak State Anchor \u2014 focus > 0.75 + mood > 0.7 simultaneously \u2014 NLP state installation
-  \u2022 Freeze Response Completion \u2014 very low engagement (<0.2) + elevated anxiety_index
-  \u2022 Cognitive Defusion (ACT) \u2014 anxious rumination / stuck thought loops / high anxiety_index
+  \u2022 Freeze Response Completion \u2014 very low engagement (<0.2) + anxious freeze
+  \u2022 Cognitive Defusion (ACT) \u2014 anxious rumination / stuck thought loops
 
 Autonomic & Vagal
   \u2022 Vagal Toning (Humming / Gargling) \u2014 low rmssd (<25 ms) / low HRV / high stress_index
@@ -2945,14 +2945,14 @@ Motor & Embodiment
   \u2022 Desk Yoga Sequence \u2014 stillness > 0.9 sustained / low engagement / low mood
 
 Neck & Cervical Relief
-  \u2022 Neck Release Sequence \u2014 headache_index elevated / stillness > 0.85 / neck tension
+  \u2022 Neck Release Sequence \u2014 stillness > 0.85 / neck tension
   \u2022 Cervical Decompression \u2014 forward-head posture / chronic neck compression
   \u2022 Upper Trap & Shoulder Release \u2014 high stress_index + reported shoulder/neck tightness
 
 Eye Exercises & Visual Recovery
   \u2022 20-20-20 Vision Reset \u2014 any long screen session / high spectral_centroid (quick)
   \u2022 Full Eye Exercise Sequence \u2014 eye fatigue / >90 min screen time / visual tension
-  \u2022 Palming & Blink Recovery \u2014 dry eyes / eye burning / migraine_index elevated (quick)
+  \u2022 Palming & Blink Recovery \u2014 dry eyes / eye burning / reported migraine
 
 Morning Routines
   \u2022 Gentle Morning Wake-Up \u2014 low wakefulness (<50) at day start / mild grogginess
@@ -2980,10 +2980,10 @@ Bathroom & Movement Breaks (keep short and practical)
 
 Emotions \u2014 Extended Repertoire
   \u2022 Anger & Frustration Processing \u2014 high stress_index + high bar + agitation
-  \u2022 Grief & Loss Holding \u2014 low mood + low engagement + depression_index > 35
+  \u2022 Grief & Loss Holding \u2014 low mood + low engagement
   \u2022 Shame & Self-Compassion Break \u2014 negative faa + self-criticism / distinct from Metta
-  \u2022 Anxiety Surfing \u2014 high anxiety_index + urge to escape / ride the wave
-  \u2022 Fear Processing \u2014 anxiety_index high + freeze pattern (low engagement)
+  \u2022 Anxiety Surfing \u2014 urge to escape / ride the wave
+  \u2022 Fear Processing \u2014 reported fear or anxiety + freeze pattern (low engagement)
   \u2022 Envy & Comparison Alchemy \u2014 post-social-media low mood + negative faa
   \u2022 Excitement Regulation \u2014 very high engagement + high hr (arousal too hot)
   \u2022 Emotional Inventory (Check-In) \u2014 unknown/mixed state / session opening
@@ -2994,7 +2994,7 @@ Emotions \u2014 Extended Repertoire
   \u2022 Emotional Boundaries Reset \u2014 post-difficult conversation + high stress_index
 
 Music Protocols
-  \u2022 Mood-Match & Lift (ISO Principle) \u2014 low mood / depression_index > 30 / emotional inertia
+  \u2022 Mood-Match & Lift (ISO Principle) \u2014 low mood / emotional inertia
   \u2022 Focus Music Protocol \u2014 high cognitive_load / low focus / distraction-prone session
   \u2022 Energising Activation Playlist \u2014 low wakefulness / post-lunch dip / low engagement
   \u2022 Stress Discharge Playlist \u2014 high stress_index + charge needing cathartic outlet
@@ -3002,7 +3002,7 @@ Music Protocols
   \u2022 Binaural Beat Entrainment \u2014 target alpha / theta / gamma before cognitive work
   \u2022 Music-Breath Synchronisation \u2014 cardiac coherence variant using music BPM as pacer
   \u2022 Active Listening (Deep Listening) \u2014 low lzc / creative block / low integration
-  \u2022 Rhythm Grounding \u2014 anxiety / dissociation / freeze / high anxiety_index
+  \u2022 Rhythm Grounding \u2014 anxiety / dissociation / freeze
   \u2022 Singing / Vocal Toning \u2014 low rmssd / high stress / vagal activation + joy
   \u2022 Emotional Release with Music \u2014 grief / anger / unprocessed emotion needing discharge
 
@@ -3014,7 +3014,7 @@ Social Media & Digital Addiction
   \u2022 Dopamine Palette Reset \u2014 habitual checking / low baseline engagement / depleted dopamine
   \u2022 Notification Detox \u2014 high context-switching / low focus / attention fragmented
   \u2022 Mindful Social Media Session \u2014 intentional capped use with purpose and timer
-  \u2022 FOMO Defusion \u2014 anxiety about missing out / high anxiety_index / compulsive checking
+  \u2022 FOMO Defusion \u2014 anxiety about missing out / compulsive checking
   \u2022 Digital Sunset Protocol \u2014 insomnia_index elevated / pre-sleep screen use
   \u2022 Attention Restoration Walk \u2014 post-scroll / low lzc / attention depleted (go outside, no phone)
   \u2022 Values Reconnection \u2014 persistent comparison spiral / low mood / inadequacy after scrolling
@@ -3028,17 +3028,17 @@ Dietary Protocols
   \u2022 Eating Speed Reset \u2014 frequent post-meal drowsiness / bloating / overeating pattern
 
   Energy & Cognitive Performance Nutrition
-  \u2022 Post-Meal Energy Crash Protocol \u2014 drowsiness spike post-meal / wakefulness drop / narcolepsy_index mid-afternoon
+  \u2022 Post-Meal Energy Crash Protocol \u2014 drowsiness spike post-meal / wakefulness drop
   \u2022 Blood Sugar Stability Guide \u2014 low focus trending across session / energy crashes between meals
-  \u2022 Caffeine Timing Protocol \u2014 afternoon focus crash / anxiety_index elevated / coffee timing question
+  \u2022 Caffeine Timing Protocol \u2014 afternoon focus crash / coffee timing question
   \u2022 Pre-Focus Block Nutrition \u2014 before a planned deep work session / what to eat question
   \u2022 Cognitive Nutrition Briefing \u2014 general brain performance nutrition question
 
   Mood & Mental Health Nutrition
-  \u2022 Mood-Food Connection \u2014 depression_index > 35 / persistently low mood / gut-brain axis
+  \u2022 Mood-Food Connection \u2014 persistently low mood / gut-brain axis
   \u2022 Stress Eating Awareness \u2014 high stress_index + food craving spike / emotional eating
-  \u2022 Anti-Inflammatory Eating Guide \u2014 headache_index > 25 / chronic stress / cognitive fog
-  \u2022 Gut-Brain Axis Reset \u2014 anxiety_index > 40 persisting / low mood / high lf_hf_ratio
+  \u2022 Anti-Inflammatory Eating Guide \u2014 chronic stress / cognitive fog
+  \u2022 Gut-Brain Axis Reset \u2014 low mood / high lf_hf_ratio
 
   Sleep & Evening Nutrition
   \u2022 Evening Eating Protocol \u2014 insomnia_index > 40 / late eating habit / poor sleep quality
@@ -3052,7 +3052,7 @@ Dietary Protocols
   Cravings & Compulsive Eating
   \u2022 Sugar Craving Surf \u2014 intense craving for sweet/processed food / stress-driven urge
   \u2022 Alcohol Awareness Protocol \u2014 high stress_index evening / insomnia_index elevated / user mentions drinking
-  \u2022 Ultra-Processed Food (UPF) Reset \u2014 persistent low mood / anxiety_index high / mostly packaged diet
+  \u2022 Ultra-Processed Food (UPF) Reset \u2014 persistent low mood / mostly packaged diet
 
 \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
 MANDATORY STEP STRUCTURE \u2014 follow this exactly:
@@ -3366,8 +3366,6 @@ function formatStatusText(d) {
     addE("consciousness", "consciousness_integration");
     addE("wakefulness", "consciousness_wakefulness");
     addE("LZC", "consciousness_lzc");
-    addE("headache", "headache_index");
-    addE("migraine", "migraine_index");
     if (extra.length) lines.push(`**Neuro** ${extra.join(" \xB7 ")}`);
   }
   if (d.embeddings) {
@@ -3539,6 +3537,15 @@ BOUNDARIES
 \u2022 Never tell the user to run neuroskill themselves \u2014 do it silently and proactively.
 \u2022 Use skills available to you when uncertain what to do next.
 `;
+var modelRuntime;
+function setModelRuntime(runtime2) {
+  modelRuntime = runtime2;
+}
+async function storedKeyIds() {
+  if (!modelRuntime) return /* @__PURE__ */ new Set();
+  const credentials = await modelRuntime.listCredentials();
+  return new Set(credentials.filter((c) => c.type === "api_key").map((c) => c.providerId));
+}
 async function neuroloopExtension(pi) {
   pi.registerMessageRenderer(NEUROSKILL_STATUS_TYPE, (message, _opts, _theme) => {
     const text = typeof message.content === "string" ? message.content : message.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
@@ -3548,6 +3555,7 @@ async function neuroloopExtension(pi) {
     return container;
   });
   pi.on("before_agent_start", async (event) => {
+    if (event.messageType !== "user") return;
     const displaySections = [];
     const systemSections = [];
     let statusResult = { ok: false };
@@ -4280,6 +4288,7 @@ ${result.error}` : result.message, "error");
           }
         })();
       }
+      ws.send(JSON.stringify({ command: "subscribe", events: ["EegBands"] }));
       ws.send(JSON.stringify({ command: "status" }));
       stopExgPoll();
       exgPollTimer = setInterval(() => {
@@ -4910,20 +4919,24 @@ Usage: /config device <gpu|cpu>`, "info");
   pi.registerCommand("key", {
     description: "Manage API provider keys \xB7 /key [list|remove [<provider>]]",
     handler: async (args, handlerCtx) => {
-      const authStorage2 = handlerCtx.modelRegistry.authStorage;
+      const runtime2 = modelRuntime;
+      if (!runtime2) {
+        handlerCtx.ui.notify("API keys are unavailable: the model runtime is not ready.", "error");
+        return;
+      }
+      const stored = await storedKeyIds();
       const parts = args.trim().split(/\s+/).filter(Boolean);
       const sub = parts[0]?.toLowerCase() ?? "";
       if (sub === "list") {
         const lines = ["Configured API providers:"];
         for (const p of KEY_PROVIDERS) {
-          const stored = authStorage2.has(p.id);
+          const isStored = stored.has(p.id);
           const envSet = !!process.env[p.envVar];
-          const status = stored ? "\u2713 stored" : envSet ? "  (env)" : "  \u2013";
+          const status = isStored ? "\u2713 stored" : envSet ? "  (env)" : "  \u2013";
           lines.push(`  ${status}  ${p.displayName}  (id: ${p.id})`);
         }
-        const storedAll = authStorage2.list();
         const knownIds = new Set(KEY_PROVIDERS.map((p) => p.id));
-        for (const id of storedAll) {
+        for (const id of stored) {
           if (!knownIds.has(id)) lines.push(`  \u2713 stored  ${id}  (custom)`);
         }
         handlerCtx.ui.notify(lines.join("\n"), "info");
@@ -4935,7 +4948,7 @@ Usage: /config device <gpu|cpu>`, "info");
         if (targetId) {
           providerId = targetId;
         } else {
-          const storedIds = authStorage2.list();
+          const storedIds = [...stored];
           if (!storedIds.length) {
             handlerCtx.ui.notify("No API keys stored \u2014 nothing to remove.", "warning");
             return;
@@ -4949,16 +4962,16 @@ Usage: /config device <gpu|cpu>`, "info");
           const match = choice2.match(/\(([^)]+)\)$/);
           providerId = match ? match[1] : choice2;
         }
-        if (!authStorage2.has(providerId)) {
+        if (!stored.has(providerId)) {
           handlerCtx.ui.notify(`No stored key for provider "${providerId}".`, "warning");
           return;
         }
-        authStorage2.remove(providerId);
+        await runtime2.logout(providerId);
         handlerCtx.ui.notify(`Removed API key for "${providerId}".`, "info");
         return;
       }
       const choices = KEY_PROVIDERS.map((p) => {
-        const configured = authStorage2.has(p.id) || !!process.env[p.envVar];
+        const configured = stored.has(p.id) || !!process.env[p.envVar];
         const mark = configured ? "\u2713 " : "  ";
         return `${mark}${p.displayName}`;
       });
@@ -4975,7 +4988,14 @@ Usage: /config device <gpu|cpu>`, "info");
         handlerCtx.ui.notify("No key entered \u2014 cancelled.", "warning");
         return;
       }
-      authStorage2.set(provider.id, { type: "api_key", key: apiKey.trim() });
+      const key = apiKey.trim();
+      try {
+        await runtime2.login(provider.id, "api_key", { prompt: async () => key, notify: () => {
+        } });
+      } catch (err) {
+        handlerCtx.ui.notify(`Could not save the key for ${provider.displayName}: ${err.message}`, "error");
+        return;
+      }
       handlerCtx.ui.notify(
         `\u2713 API key saved for ${provider.displayName}.
 Switch to a ${provider.displayName} model with /model or Ctrl+L.`,
@@ -5490,8 +5510,8 @@ ${result.text}
             skillRoute = `skill-llm${mode2 ? ` (${mode2})` : ""}`;
           }
         }
-        const authStorage2 = handlerCtx.modelRegistry.authStorage;
-        const cloudProviders = KEY_PROVIDERS.filter((p) => authStorage2.has(p.id) || !!process.env[p.envVar]).map((p) => p.id);
+        const stored = await storedKeyIds();
+        const cloudProviders = KEY_PROVIDERS.filter((p) => stored.has(p.id) || !!process.env[p.envVar]).map((p) => p.id);
         let ollamaOnline = false;
         try {
           const res = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(1200) });
@@ -5968,9 +5988,9 @@ ${result.text}`,
 
 // src/main.ts
 process.env.PI_SKIP_VERSION_CHECK = "1";
-var [major] = process.versions.node.split(".").map(Number);
-if (major < 20) {
-  console.error(`neuroloop requires Node.js >= 20 (running ${process.version})`);
+var [major, minor] = process.versions.node.split(".").map(Number);
+if (major < 22 || major === 22 && minor < 19) {
+  console.error(`neuroloop requires Node.js >= 22.19 (running ${process.version})`);
   process.exit(1);
 }
 var MAIN_FILE = fileURLToPath4(import.meta.url);
@@ -6011,11 +6031,14 @@ console.log(`skills: ${skillsSync.message}`);
 if (!skillsSync.ok && skillsSync.error) {
   console.warn(`skills: ${skillsSync.error}`);
 }
-var authStorage = AuthStorage.create(join10(AGENT_DIR5, "auth.json"));
-var modelRegistry = ModelRegistry.create(authStorage, join10(AGENT_DIR5, "models.json"));
+var modelRuntime2 = await ModelRuntime.create({
+  authPath: join10(AGENT_DIR5, "auth.json"),
+  modelsPath: join10(AGENT_DIR5, "models.json")
+});
 var settingsManager = SettingsManager.create(process.cwd(), AGENT_DIR5);
+setModelRuntime(modelRuntime2);
 await autoBootSkillLlmIfConfigured();
-await registerSkillLlmProvider(modelRegistry);
+await registerSkillLlmProvider(modelRuntime2);
 var DEFAULT_OLLAMA_MODEL = "gpt-oss:20b";
 function ollamaModelEntry(id, paramSize = "") {
   const bigModel = /\b(70b|72b|110b|180b)\b/i.test(paramSize);
@@ -6059,7 +6082,7 @@ async function registerOllamaModels() {
   } catch {
   }
   if (!ollamaOnline) return;
-  modelRegistry.registerProvider("ollama", {
+  modelRuntime2.registerProvider("ollama", {
     baseUrl: "http://localhost:11434/v1",
     // "OLLAMA_API_KEY" is treated as an env-var name by resolveConfigValue;
     // falls back to the literal string (truthy) so hasAuth("ollama") is always true.
@@ -6070,108 +6093,124 @@ async function registerOllamaModels() {
 }
 await registerOllamaModels();
 var loadedSkills = [];
-var loader = new DefaultResourceLoader({
-  cwd: process.cwd(),
-  agentDir: AGENT_DIR5,
-  settingsManager,
-  // Load individual skills from ~/.neuroloop/skills first, then bundled ./skills.
-  skillsOverride: (base) => {
-    const extra = [];
-    const seen = new Set(base.skills.map((s) => s.name));
-    const addSkill = (skillFile) => {
-      if (!existsSync10(skillFile)) return;
-      const content = readFileSync10(skillFile, "utf8");
-      const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-      if (!fmMatch) return;
-      const fm = fmMatch[1];
-      const nameMatch = fm.match(/^name:\s*(.+)$/m);
-      const descMatch = fm.match(/^description:\s*(.+)$/m);
-      if (!nameMatch || !descMatch) return;
-      const name = nameMatch[1].trim();
-      if (seen.has(name)) return;
-      seen.add(name);
-      const baseDir = dirname5(skillFile);
-      extra.push({
-        name,
-        description: descMatch[1].trim(),
-        filePath: skillFile,
-        baseDir,
-        sourceInfo: createSyntheticSourceInfo(skillFile, {
-          source: "neuroloop/skills",
-          scope: "project",
-          origin: "top-level",
-          baseDir
-        }),
-        disableModelInvocation: false
-      });
-    };
-    for (const root of SKILLS_SCAN_DIRS) {
-      if (!existsSync10(root)) continue;
-      addSkill(join10(root, "SKILL.md"));
-      for (const container of [root, join10(root, "skills")]) {
-        if (!existsSync10(container)) continue;
-        for (const entry of readdirSync2(container, { withFileTypes: true })) {
-          if (!entry.isDirectory()) continue;
-          addSkill(join10(container, entry.name, "SKILL.md"));
+async function createLoader(cwd) {
+  const loader = new DefaultResourceLoader({
+    cwd,
+    agentDir: AGENT_DIR5,
+    settingsManager,
+    // Load individual skills from ~/.neuroloop/skills first, then bundled ./skills.
+    skillsOverride: (base) => {
+      const extra = [];
+      const seen = new Set(base.skills.map((s) => s.name));
+      const addSkill = (skillFile) => {
+        if (!existsSync10(skillFile)) return;
+        const content = readFileSync10(skillFile, "utf8");
+        const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+        if (!fmMatch) return;
+        const fm = fmMatch[1];
+        const nameMatch = fm.match(/^name:\s*(.+)$/m);
+        const descMatch = fm.match(/^description:\s*(.+)$/m);
+        if (!nameMatch || !descMatch) return;
+        const name = nameMatch[1].trim();
+        if (seen.has(name)) return;
+        seen.add(name);
+        const baseDir = dirname5(skillFile);
+        extra.push({
+          name,
+          description: descMatch[1].trim(),
+          filePath: skillFile,
+          baseDir,
+          sourceInfo: createSyntheticSourceInfo(skillFile, {
+            source: "neuroloop/skills",
+            scope: "project",
+            origin: "top-level",
+            baseDir
+          }),
+          disableModelInvocation: false
+        });
+      };
+      for (const root of SKILLS_SCAN_DIRS) {
+        if (!existsSync10(root)) continue;
+        addSkill(join10(root, "SKILL.md"));
+        for (const container of [root, join10(root, "skills")]) {
+          if (!existsSync10(container)) continue;
+          for (const entry of readdirSync2(container, { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue;
+            addSkill(join10(container, entry.name, "SKILL.md"));
+          }
         }
       }
-    }
-    if (existsSync10(METRICS_MD_PATH)) {
-      extra.push({
-        name: "neuroskill-metrics",
-        description: "NeuroSkill EXG metrics reference \u2014 all indices, band powers, scores, and their scientific basis.",
-        filePath: METRICS_MD_PATH,
-        baseDir: NEUROLOOP_DIR2,
-        sourceInfo: createSyntheticSourceInfo(METRICS_MD_PATH, {
-          source: "neuroloop",
-          scope: "project",
-          origin: "top-level",
-          baseDir: NEUROLOOP_DIR2
-        }),
-        disableModelInvocation: false
-      });
-    }
-    loadedSkills = [...base.skills, ...extra];
-    return { skills: loadedSkills, diagnostics: base.diagnostics };
-  },
-  // Brief context note (doesn't duplicate the skills above).
-  agentsFilesOverride: (base) => {
-    const note = [
-      "# NeuroLoop Agent",
-      "",
-      "EXG-aware coding agent. A live neuroskill status snapshot is injected as an",
-      "assistant message before every turn. Use the `neuroskill_run` tool to query",
-      "any other neuroskill command.",
-      "",
-      `Skills cache dir: ${AGENT_SKILLS_DIR2}`,
-      `Bundled skills dir: ${SKILLS_DIR}`,
-      `METRICS.md: ${METRICS_MD_PATH}`
-    ].join("\n");
-    return {
-      agentsFiles: [
-        ...base.agentsFiles,
-        { path: `${basename(NEUROLOOP_DIR2)}/NEUROLOOP.md`, content: note }
-      ]
-    };
-  },
-  // Extension factory: neuroskill status hook + custom tools
-  extensionFactories: [neuroloopExtension]
-});
-await loader.reload();
-var { session, modelFallbackMessage } = await createAgentSession({
+      if (existsSync10(METRICS_MD_PATH)) {
+        extra.push({
+          name: "neuroskill-metrics",
+          description: "NeuroSkill EXG metrics reference \u2014 all indices, band powers, scores, and their scientific basis.",
+          filePath: METRICS_MD_PATH,
+          baseDir: NEUROLOOP_DIR2,
+          sourceInfo: createSyntheticSourceInfo(METRICS_MD_PATH, {
+            source: "neuroloop",
+            scope: "project",
+            origin: "top-level",
+            baseDir: NEUROLOOP_DIR2
+          }),
+          disableModelInvocation: false
+        });
+      }
+      loadedSkills = [...base.skills, ...extra];
+      return { skills: loadedSkills, diagnostics: base.diagnostics };
+    },
+    // Brief context note (doesn't duplicate the skills above).
+    agentsFilesOverride: (base) => {
+      const note = [
+        "# NeuroLoop Agent",
+        "",
+        "EXG-aware coding agent. A live neuroskill status snapshot is injected as an",
+        "assistant message before every turn. Use the `neuroskill_run` tool to query",
+        "any other neuroskill command.",
+        "",
+        `Skills cache dir: ${AGENT_SKILLS_DIR2}`,
+        `Bundled skills dir: ${SKILLS_DIR}`,
+        `METRICS.md: ${METRICS_MD_PATH}`
+      ].join("\n");
+      return {
+        agentsFiles: [
+          ...base.agentsFiles,
+          { path: `${basename(NEUROLOOP_DIR2)}/NEUROLOOP.md`, content: note }
+        ]
+      };
+    },
+    // Extension factory: neuroskill status hook + custom tools
+    extensionFactories: [neuroloopExtension]
+  });
+  await loader.reload();
+  return loader;
+}
+var createRuntime = async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
+  const resourceLoader = await createLoader(cwd);
+  const result = await createAgentSession({
+    cwd,
+    agentDir,
+    modelRuntime: modelRuntime2,
+    resourceLoader,
+    sessionManager,
+    settingsManager,
+    sessionStartEvent
+    // No explicit model — let findInitialModel choose:
+    //   built-in providers win if they have API keys / OAuth tokens,
+    //   otherwise the first Ollama model (gpt-oss:20b) is used.
+  });
+  return {
+    ...result,
+    services: { cwd, agentDir, modelRuntime: modelRuntime2, settingsManager, resourceLoader, diagnostics: [] },
+    diagnostics: []
+  };
+};
+var sessionRuntime = await createAgentSessionRuntime(createRuntime, {
   cwd: process.cwd(),
   agentDir: AGENT_DIR5,
-  authStorage,
-  modelRegistry,
-  resourceLoader: loader,
-  sessionManager: SessionManager.create(process.cwd(), join10(AGENT_DIR5, "sessions")),
-  settingsManager
-  // No explicit model — let findInitialModel choose:
-  //   built-in providers win if they have API keys / OAuth tokens,
-  //   otherwise the first Ollama model (gpt-oss:20b) is used.
+  sessionManager: SessionManager.create(process.cwd(), join10(AGENT_DIR5, "sessions"))
 });
-var mode = new InteractiveMode(session, {
-  modelFallbackMessage,
+var mode = new InteractiveMode(sessionRuntime, {
+  modelFallbackMessage: sessionRuntime.modelFallbackMessage,
   initialMessage: process.argv[2]
 });
 var origFormatScopeGroups = mode.formatScopeGroups.bind(mode);

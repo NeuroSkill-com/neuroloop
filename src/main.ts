@@ -1,10 +1,10 @@
 // Suppress the "Update Available" banner — version management is handled externally.
 process.env.PI_SKIP_VERSION_CHECK = "1";
 
-// Node ≥ 20 required for AbortSignal.any(), AbortSignal.timeout(), global fetch.
-const [major] = process.versions.node.split(".").map(Number);
-if (major < 20) {
-	console.error(`neuroloop requires Node.js >= 20 (running ${process.version})`);
+// Node ≥ 22.19 required by the pi agent packages (@earendil-works/pi-*).
+const [major, minor] = process.versions.node.split(".").map(Number);
+if (major < 22 || (major === 22 && minor < 19)) {
+	console.error(`neuroloop requires Node.js >= 22.19 (running ${process.version})`);
 	process.exit(1);
 }
 
@@ -34,18 +34,19 @@ import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-	AuthStorage,
 	createAgentSession,
+	createAgentSessionRuntime,
+	type CreateAgentSessionRuntimeFactory,
 	DefaultResourceLoader,
 	InteractiveMode,
-	ModelRegistry,
+	ModelRuntime,
 	createSyntheticSourceInfo,
 	SessionManager,
 	SettingsManager,
 	type Skill,
-} from "@mariozechner/pi-coding-agent";
+} from "@earendil-works/pi-coding-agent";
 
-import { neuroloopExtension } from "./neuroloop.ts";
+import { neuroloopExtension, setModelRuntime } from "./neuroloop.ts";
 import { getAgentSkillsDir, syncSkillsFromGitHub } from "./skills-sync.ts";
 import { refreshRuntimeVersions } from "./runtime-updates.ts";
 import { autoBootSkillLlmIfConfigured, registerSkillLlmProvider } from "./skill-llm.ts";
@@ -102,16 +103,20 @@ if (!skillsSync.ok && skillsSync.error) {
 // Auth, models, settings — all stored under ~/.neuroloop
 // ---------------------------------------------------------------------------
 
-const authStorage = AuthStorage.create(join(AGENT_DIR, "auth.json"));
-const modelRegistry = ModelRegistry.create(authStorage, join(AGENT_DIR, "models.json"));
+const modelRuntime = await ModelRuntime.create({
+	authPath: join(AGENT_DIR, "auth.json"),
+	modelsPath: join(AGENT_DIR, "models.json"),
+});
 const settingsManager = SettingsManager.create(process.cwd(), AGENT_DIR);
+// The /key command stores and removes API keys through the runtime.
+setModelRuntime(modelRuntime);
 
 // ---------------------------------------------------------------------------
 // Skill LLM — optional boot (remote/local/auto) + provider registration.
 // ---------------------------------------------------------------------------
 
 await autoBootSkillLlmIfConfigured();
-await registerSkillLlmProvider(modelRegistry);
+await registerSkillLlmProvider(modelRuntime);
 
 // ---------------------------------------------------------------------------
 // Ollama — auto-discover all available models, always include gpt-oss:20b.
@@ -174,7 +179,7 @@ async function registerOllamaModels(): Promise<void> {
 
 	if (!ollamaOnline) return;
 
-	modelRegistry.registerProvider("ollama", {
+	modelRuntime.registerProvider("ollama", {
 		baseUrl: "http://localhost:11434/v1",
 		// "OLLAMA_API_KEY" is treated as an env-var name by resolveConfigValue;
 		// falls back to the literal string (truthy) so hasAuth("ollama") is always true.
@@ -193,132 +198,152 @@ await registerOllamaModels();
 // Populated by skillsOverride; printed to the terminal after the TUI exits.
 let loadedSkills: Skill[] = [];
 
-const loader = new DefaultResourceLoader({
-	cwd: process.cwd(),
-	agentDir: AGENT_DIR,
-	settingsManager,
+// One per session: /resume can switch to a session from another directory.
+async function createLoader(cwd: string): Promise<DefaultResourceLoader> {
+	const loader = new DefaultResourceLoader({
+		cwd,
+		agentDir: AGENT_DIR,
+		settingsManager,
 
-	// Load individual skills from ~/.neuroloop/skills first, then bundled ./skills.
-	skillsOverride: (base) => {
-		const extra: Skill[] = [];
-		const seen = new Set(base.skills.map((s) => s.name));
+		// Load individual skills from ~/.neuroloop/skills first, then bundled ./skills.
+		skillsOverride: (base) => {
+			const extra: Skill[] = [];
+			const seen = new Set(base.skills.map((s) => s.name));
 
-		const addSkill = (skillFile: string): void => {
-			if (!existsSync(skillFile)) return;
-			const content = readFileSync(skillFile, "utf8");
-			const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-			if (!fmMatch) return;
+			const addSkill = (skillFile: string): void => {
+				if (!existsSync(skillFile)) return;
+				const content = readFileSync(skillFile, "utf8");
+				const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+				if (!fmMatch) return;
 
-			const fm = fmMatch[1];
-			const nameMatch = fm.match(/^name:\s*(.+)$/m);
-			const descMatch = fm.match(/^description:\s*(.+)$/m);
-			if (!nameMatch || !descMatch) return;
+				const fm = fmMatch[1];
+				const nameMatch = fm.match(/^name:\s*(.+)$/m);
+				const descMatch = fm.match(/^description:\s*(.+)$/m);
+				if (!nameMatch || !descMatch) return;
 
-			const name = nameMatch[1].trim();
-			if (seen.has(name)) return;
-			seen.add(name);
+				const name = nameMatch[1].trim();
+				if (seen.has(name)) return;
+				seen.add(name);
 
-			const baseDir = dirname(skillFile);
-			extra.push({
-				name,
-				description: descMatch[1].trim(),
-				filePath: skillFile,
-				baseDir,
-				sourceInfo: createSyntheticSourceInfo(skillFile, {
-					source: "neuroloop/skills",
-					scope: "project",
-					origin: "top-level",
+				const baseDir = dirname(skillFile);
+				extra.push({
+					name,
+					description: descMatch[1].trim(),
+					filePath: skillFile,
 					baseDir,
-				}),
-				disableModelInvocation: false,
-			});
-		};
+					sourceInfo: createSyntheticSourceInfo(skillFile, {
+						source: "neuroloop/skills",
+						scope: "project",
+						origin: "top-level",
+						baseDir,
+					}),
+					disableModelInvocation: false,
+				});
+			};
 
-		for (const root of SKILLS_SCAN_DIRS) {
-			if (!existsSync(root)) continue;
-			addSkill(join(root, "SKILL.md"));
+			for (const root of SKILLS_SCAN_DIRS) {
+				if (!existsSync(root)) continue;
+				addSkill(join(root, "SKILL.md"));
 
-			for (const container of [root, join(root, "skills")]) {
-				if (!existsSync(container)) continue;
-				for (const entry of readdirSync(container, { withFileTypes: true })) {
-					if (!entry.isDirectory()) continue;
-					addSkill(join(container, entry.name, "SKILL.md"));
+				for (const container of [root, join(root, "skills")]) {
+					if (!existsSync(container)) continue;
+					for (const entry of readdirSync(container, { withFileTypes: true })) {
+						if (!entry.isDirectory()) continue;
+						addSkill(join(container, entry.name, "SKILL.md"));
+					}
 				}
 			}
-		}
 
-		// METRICS.md as an additional reference skill.
-		if (existsSync(METRICS_MD_PATH)) {
-			extra.push({
-				name: "neuroskill-metrics",
-				description: "NeuroSkill EXG metrics reference — all indices, band powers, scores, and their scientific basis.",
-				filePath: METRICS_MD_PATH,
-				baseDir: NEUROLOOP_DIR,
-				sourceInfo: createSyntheticSourceInfo(METRICS_MD_PATH, {
-					source: "neuroloop",
-					scope: "project",
-					origin: "top-level",
+			// METRICS.md as an additional reference skill.
+			if (existsSync(METRICS_MD_PATH)) {
+				extra.push({
+					name: "neuroskill-metrics",
+					description: "NeuroSkill EXG metrics reference — all indices, band powers, scores, and their scientific basis.",
+					filePath: METRICS_MD_PATH,
 					baseDir: NEUROLOOP_DIR,
-				}),
-				disableModelInvocation: false,
-			});
-		}
+					sourceInfo: createSyntheticSourceInfo(METRICS_MD_PATH, {
+						source: "neuroloop",
+						scope: "project",
+						origin: "top-level",
+						baseDir: NEUROLOOP_DIR,
+					}),
+					disableModelInvocation: false,
+				});
+			}
 
-		loadedSkills = [...base.skills, ...extra];
-		return { skills: loadedSkills, diagnostics: base.diagnostics };
-	},
+			loadedSkills = [...base.skills, ...extra];
+			return { skills: loadedSkills, diagnostics: base.diagnostics };
+		},
 
-	// Brief context note (doesn't duplicate the skills above).
-	agentsFilesOverride: (base) => {
-		const note = [
-			"# NeuroLoop Agent",
-			"",
-			"EXG-aware coding agent. A live neuroskill status snapshot is injected as an",
-			"assistant message before every turn. Use the `neuroskill_run` tool to query",
-			"any other neuroskill command.",
-			"",
-			`Skills cache dir: ${AGENT_SKILLS_DIR}`,
-			`Bundled skills dir: ${SKILLS_DIR}`,
-			`METRICS.md: ${METRICS_MD_PATH}`,
-		].join("\n");
+		// Brief context note (doesn't duplicate the skills above).
+		agentsFilesOverride: (base) => {
+			const note = [
+				"# NeuroLoop Agent",
+				"",
+				"EXG-aware coding agent. A live neuroskill status snapshot is injected as an",
+				"assistant message before every turn. Use the `neuroskill_run` tool to query",
+				"any other neuroskill command.",
+				"",
+				`Skills cache dir: ${AGENT_SKILLS_DIR}`,
+				`Bundled skills dir: ${SKILLS_DIR}`,
+				`METRICS.md: ${METRICS_MD_PATH}`,
+			].join("\n");
 
-		return {
-			agentsFiles: [
-				...base.agentsFiles,
-				{ path: `${basename(NEUROLOOP_DIR)}/NEUROLOOP.md`, content: note },
-			],
-		};
-	},
+			return {
+				agentsFiles: [
+					...base.agentsFiles,
+					{ path: `${basename(NEUROLOOP_DIR)}/NEUROLOOP.md`, content: note },
+				],
+			};
+		},
 
-	// Extension factory: neuroskill status hook + custom tools
-	extensionFactories: [neuroloopExtension],
-});
+		// Extension factory: neuroskill status hook + custom tools
+		extensionFactories: [neuroloopExtension],
+	});
 
-await loader.reload();
+	await loader.reload();
+	return loader;
+}
 
 // ---------------------------------------------------------------------------
 // Session
 // ---------------------------------------------------------------------------
 
-const { session, modelFallbackMessage } = await createAgentSession({
+// The runtime calls this for the first session and again on /new, /resume
+// and /fork. Every session shares the one model runtime.
+const createRuntime: CreateAgentSessionRuntimeFactory = async ({ cwd, agentDir, sessionManager, sessionStartEvent }) => {
+	const resourceLoader = await createLoader(cwd);
+	const result = await createAgentSession({
+		cwd,
+		agentDir,
+		modelRuntime,
+		resourceLoader,
+		sessionManager,
+		settingsManager,
+		sessionStartEvent,
+		// No explicit model — let findInitialModel choose:
+		//   built-in providers win if they have API keys / OAuth tokens,
+		//   otherwise the first Ollama model (gpt-oss:20b) is used.
+	});
+	return {
+		...result,
+		services: { cwd, agentDir, modelRuntime, settingsManager, resourceLoader, diagnostics: [] },
+		diagnostics: [],
+	};
+};
+
+const sessionRuntime = await createAgentSessionRuntime(createRuntime, {
 	cwd: process.cwd(),
 	agentDir: AGENT_DIR,
-	authStorage,
-	modelRegistry,
-	resourceLoader: loader,
 	sessionManager: SessionManager.create(process.cwd(), join(AGENT_DIR, "sessions")),
-	settingsManager,
-	// No explicit model — let findInitialModel choose:
-	//   built-in providers win if they have API keys / OAuth tokens,
-	//   otherwise the first Ollama model (gpt-oss:20b) is used.
 });
 
 // ---------------------------------------------------------------------------
 // Run
 // ---------------------------------------------------------------------------
 
-const mode = new InteractiveMode(session, {
-	modelFallbackMessage,
+const mode = new InteractiveMode(sessionRuntime, {
+	modelFallbackMessage: sessionRuntime.modelFallbackMessage,
 	initialMessage: process.argv[2],
 });
 

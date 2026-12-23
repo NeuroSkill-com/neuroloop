@@ -20,14 +20,14 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Container, Markdown, Spacer, Text } from "@mariozechner/pi-tui";
-import { truncateToWidth, visibleWidth } from "@mariozechner/pi-tui";
-import type { TUI } from "@mariozechner/pi-tui";
-import { Type } from "@sinclair/typebox";
-import { getMarkdownTheme } from "@mariozechner/pi-coding-agent";
+import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import type { TUI } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 
 declare const __NEUROLOOP_VERSION__: string | undefined;
-import type { ExtensionAPI, Theme, ThemeColor, ToolDefinition } from "@mariozechner/pi-coding-agent";
+import type { ExtensionAPI, ModelRuntime, Theme, ThemeColor, ToolDefinition } from "@earendil-works/pi-coding-agent";
 
 import {
 	initTheme, wrapTheme, symbols, getActiveTheme, setActiveTheme, BUILTIN_THEMES,
@@ -127,13 +127,12 @@ function formatStatusText(d: Record<string, any>): string {
 			lines.push(`**Channels** ${chSummary}`);
 		}
 
-		// Consciousness / migraine
+		// Consciousness
 		const extra: string[] = [];
 		const addE = (label: string, key: string, dec = 1) => { if (s[key] != null) extra.push(`${label} ${r(s[key], dec)}`); };
 		addE("consciousness", "consciousness_integration");
 		addE("wakefulness", "consciousness_wakefulness");
 		addE("LZC", "consciousness_lzc");
-		addE("migraine", "migraine_index");
 		if (extra.length) lines.push(`**Neuro** ${extra.join(" · ")}`);
 	}
 
@@ -338,6 +337,21 @@ BOUNDARIES
 // Extension factory
 // ---------------------------------------------------------------------------
 
+// Extensions only see the model registry, which cannot store credentials; main.ts
+// hands over the model runtime so /key can save and remove API keys.
+let modelRuntime: ModelRuntime | undefined;
+
+export function setModelRuntime(runtime: ModelRuntime): void {
+	modelRuntime = runtime;
+}
+
+/** Providers with a key stored in ~/.neuroloop/auth.json. */
+async function storedKeyIds(): Promise<Set<string>> {
+	if (!modelRuntime) return new Set();
+	const credentials = await modelRuntime.listCredentials();
+	return new Set(credentials.filter((c) => c.type === "api_key").map((c) => c.providerId));
+}
+
 export async function neuroloopExtension(pi: ExtensionAPI): Promise<void> {
 
 	// 1. Message renderer — makes "neuroskill-status" custom messages look like
@@ -362,6 +376,8 @@ export async function neuroloopExtension(pi: ExtensionAPI): Promise<void> {
 	//    • displaySections → shown in the chat bubble (clean EXG data only, no instructions).
 	//    • systemSections  → injected into the system prompt alongside STATUS_PROMPT guidance.
 	pi.on("before_agent_start", async (event) => {
+		// Also fires for extension-triggered runs ("custom"), which have no prompt.
+		if (event.messageType !== "user") return;
 		const displaySections: string[] = [];
 		const systemSections: string[] = [];
 
@@ -2019,7 +2035,12 @@ Available commands and typical args:
 	pi.registerCommand("key", {
 		description: "Manage API provider keys · /key [list|remove [<provider>]]",
 		handler: async (args, handlerCtx) => {
-			const authStorage = handlerCtx.modelRegistry.authStorage;
+			const runtime = modelRuntime;
+			if (!runtime) {
+				handlerCtx.ui.notify("API keys are unavailable: the model runtime is not ready.", "error");
+				return;
+			}
+			const stored = await storedKeyIds();
 			const parts = args.trim().split(/\s+/).filter(Boolean);
 			const sub   = parts[0]?.toLowerCase() ?? "";
 
@@ -2027,15 +2048,14 @@ Available commands and typical args:
 			if (sub === "list") {
 				const lines: string[] = ["Configured API providers:"];
 				for (const p of KEY_PROVIDERS) {
-					const stored = authStorage.has(p.id);
+					const isStored = stored.has(p.id);
 					const envSet = !!process.env[p.envVar];
-					const status = stored ? "✓ stored" : envSet ? "  (env)" : "  –";
+					const status = isStored ? "✓ stored" : envSet ? "  (env)" : "  –";
 					lines.push(`  ${status}  ${p.displayName}  (id: ${p.id})`);
 				}
 				// Also list any stored providers outside the known list
-				const storedAll = authStorage.list();
 				const knownIds  = new Set(KEY_PROVIDERS.map((p) => p.id));
-				for (const id of storedAll) {
+				for (const id of stored) {
 					if (!knownIds.has(id)) lines.push(`  ✓ stored  ${id}  (custom)`);
 				}
 				handlerCtx.ui.notify(lines.join("\n"), "info");
@@ -2051,7 +2071,7 @@ Available commands and typical args:
 					providerId = targetId;
 				} else {
 					// Interactive: pick from stored providers
-					const storedIds = authStorage.list();
+					const storedIds = [...stored];
 					if (!storedIds.length) {
 						handlerCtx.ui.notify("No API keys stored — nothing to remove.", "warning");
 						return;
@@ -2067,11 +2087,11 @@ Available commands and typical args:
 					providerId = match ? match[1] : choice;
 				}
 
-				if (!authStorage.has(providerId)) {
+				if (!stored.has(providerId)) {
 					handlerCtx.ui.notify(`No stored key for provider "${providerId}".`, "warning");
 					return;
 				}
-				authStorage.remove(providerId);
+				await runtime.logout(providerId);
 				handlerCtx.ui.notify(`Removed API key for "${providerId}".`, "info");
 				return;
 			}
@@ -2079,7 +2099,7 @@ Available commands and typical args:
 			// ── add (default, no sub-command) ─────────────────────────────────
 			// Build display list: mark already-configured providers
 			const choices = KEY_PROVIDERS.map((p) => {
-				const configured = authStorage.has(p.id) || !!process.env[p.envVar];
+				const configured = stored.has(p.id) || !!process.env[p.envVar];
 				const mark = configured ? "✓ " : "  ";
 				return `${mark}${p.displayName}`;
 			});
@@ -2103,7 +2123,13 @@ Available commands and typical args:
 			}
 
 			// Persist to ~/.neuroloop/auth.json
-			authStorage.set(provider.id, { type: "api_key", key: apiKey.trim() });
+			const key = apiKey.trim();
+			try {
+				await runtime.login(provider.id, "api_key", { prompt: async () => key, notify: () => {} });
+			} catch (err) {
+				handlerCtx.ui.notify(`Could not save the key for ${provider.displayName}: ${(err as Error).message}`, "error");
+				return;
+			}
 			handlerCtx.ui.notify(
 				`✓ API key saved for ${provider.displayName}.\n` +
 				`Switch to a ${provider.displayName} model with /model or Ctrl+L.`,
@@ -2708,9 +2734,9 @@ Available commands and typical args:
 					}
 				}
 
-				const authStorage = handlerCtx.modelRegistry.authStorage;
+				const stored = await storedKeyIds();
 				const cloudProviders = KEY_PROVIDERS
-					.filter((p) => authStorage.has(p.id) || !!process.env[p.envVar])
+					.filter((p) => stored.has(p.id) || !!process.env[p.envVar])
 					.map((p) => p.id);
 
 				let ollamaOnline = false;
