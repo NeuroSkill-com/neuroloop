@@ -53,11 +53,18 @@ export async function checkAuthStatus(): Promise<AuthStatus> {
 /**
  * Return the platform-specific path to the daemon auth token file.
  */
+/** Where the NeuroSkill app writes its token — the app's own rules:
+ *  SKILL_DAEMON_CONFIG_ROOT if set, else <config dir>/skill/daemon
+ *  (XDG_CONFIG_HOME counts on Linux only). */
 export function getDaemonTokenPath(): string {
-	const configDir = process.env.XDG_CONFIG_HOME
-		|| (process.platform === "win32"
-			? join(process.env.APPDATA || join(homedir(), "AppData", "Roaming"))
-			: join(homedir(), process.platform === "darwin" ? "Library/Application Support" : ".config"));
+	const root = process.env.SKILL_DAEMON_CONFIG_ROOT;
+	if (root) return join(root, "auth.token");
+	const configDir =
+		process.platform === "darwin"
+			? join(homedir(), "Library", "Application Support")
+			: process.platform === "win32"
+				? process.env.APPDATA || join(homedir(), "AppData", "Roaming")
+				: process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
 	return join(configDir, "skill", "daemon", "auth.token");
 }
 
@@ -237,7 +244,39 @@ function escapeArg(arg: string): string {
  * shell injection.  We also pass `--port` to skip mDNS discovery inside
  * the CLI (faster, avoids Bonjour dependency on Windows).
  */
+/**
+ * `brain file <path> [--days N]` straight from the app's API: it works whatever
+ * neuroskill CLI is installed (older ones have no `brain file`).
+ */
+async function fileStatsDirect<T>(args: string[]): Promise<NeuroSkillResult<T>> {
+	const path = args[2];
+	if (!path) return { ok: false, error: "usage: brain file <path> [--days N]" };
+	const i = args.indexOf("--days");
+	const days = i >= 0 && /^\d+$/.test(args[i + 1] ?? "") ? Number(args[i + 1]) : 7;
+	let token = "";
+	try {
+		token = readFileSync(getDaemonTokenPath(), "utf8").trim();
+	} catch {
+		// No token yet: the app answers 401, reported below.
+	}
+	try {
+		const res = await fetch(`http://127.0.0.1:${_port}/v1/brain/file-stats`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+			body: JSON.stringify({ path, since: Math.floor(Date.now() / 1000) - days * 86_400 }),
+			signal: AbortSignal.timeout(NEUROSKILL_TIMEOUT_MS),
+		});
+		if (res.status === 401) return { ok: false, error: `the NeuroSkill app refused the token in ${getDaemonTokenPath()}` };
+		if (!res.ok) return { ok: false, error: `brain file: HTTP ${res.status}` };
+		const data = (await res.json()) as T;
+		return { ok: true, data, text: JSON.stringify(data, null, 2) };
+	} catch (err) {
+		return { ok: false, error: err instanceof Error ? err.message : String(err) };
+	}
+}
+
 export async function runNeuroSkill<T = unknown>(args: string[]): Promise<NeuroSkillResult<T>> {
+	if (args[0] === "brain" && args[1] === "file") return fileStatsDirect<T>(args);
 	try {
 		const localBin = getLocalNeuroSkillBinPath();
 		const hasLocalBin = existsSync(localBin);

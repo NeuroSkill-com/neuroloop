@@ -3,7 +3,7 @@
 // src/main.ts
 import { existsSync as existsSync10, readdirSync as readdirSync2, readFileSync as readFileSync10 } from "node:fs";
 import { homedir as homedir10 } from "node:os";
-import { basename, dirname as dirname5, join as join10, relative } from "node:path";
+import { basename as basename3, dirname as dirname5, join as join10, relative } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import {
   createAgentSession,
@@ -19,7 +19,7 @@ import {
 // src/neuroloop.ts
 import { existsSync as existsSync9, mkdirSync as mkdirSync8, readFileSync as readFileSync9, writeFileSync as writeFileSync6 } from "node:fs";
 import { homedir as homedir9 } from "node:os";
-import { dirname as dirname4, join as join9 } from "node:path";
+import { basename as basename2, dirname as dirname4, join as join9, resolve as resolvePath } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 import { Container as Container4, Markdown, Spacer } from "@earendil-works/pi-tui";
 import { truncateToWidth as truncateToWidth4, visibleWidth as visibleWidth4 } from "@earendil-works/pi-tui";
@@ -1170,7 +1170,9 @@ async function checkAuthStatus() {
   return "none";
 }
 function getDaemonTokenPath() {
-  const configDir = process.env.XDG_CONFIG_HOME || (process.platform === "win32" ? join3(process.env.APPDATA || join3(homedir3(), "AppData", "Roaming")) : join3(homedir3(), process.platform === "darwin" ? "Library/Application Support" : ".config"));
+  const root = process.env.SKILL_DAEMON_CONFIG_ROOT;
+  if (root) return join3(root, "auth.token");
+  const configDir = process.platform === "darwin" ? join3(homedir3(), "Library", "Application Support") : process.platform === "win32" ? process.env.APPDATA || join3(homedir3(), "AppData", "Roaming") : process.env.XDG_CONFIG_HOME || join3(homedir3(), ".config");
   return join3(configDir, "skill", "daemon", "auth.token");
 }
 var execFileAsync2 = promisify2(execFile2);
@@ -1234,22 +1236,22 @@ async function discoverSkillServer() {
   }
   if (process.platform !== "win32") {
     const { exec } = await import("node:child_process");
-    const discoveredPort = await new Promise((resolve) => {
+    const discoveredPort = await new Promise((resolve2) => {
       exec(
         "lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | grep -iE 'skill|neuroskill' | head -5",
         (_, stdout) => {
           if (!stdout) {
-            resolve(null);
+            resolve2(null);
             return;
           }
           for (const line of stdout.split("\n")) {
             const m = line.match(/:(\d{4,5})\s/);
             if (m) {
-              resolve(parseInt(m[1], 10));
+              resolve2(parseInt(m[1], 10));
               return;
             }
           }
-          resolve(null);
+          resolve2(null);
         }
       );
     });
@@ -1277,7 +1279,33 @@ function escapeArg(arg) {
   const escaped = arg.replace(/%/g, "%%").replace(/"/g, '\\"');
   return `"${escaped}"`;
 }
+async function fileStatsDirect(args) {
+  const path = args[2];
+  if (!path) return { ok: false, error: "usage: brain file <path> [--days N]" };
+  const i = args.indexOf("--days");
+  const days = i >= 0 && /^\d+$/.test(args[i + 1] ?? "") ? Number(args[i + 1]) : 7;
+  let token = "";
+  try {
+    token = readFileSync3(getDaemonTokenPath(), "utf8").trim();
+  } catch {
+  }
+  try {
+    const res = await fetch(`http://127.0.0.1:${_port}/v1/brain/file-stats`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...token ? { Authorization: `Bearer ${token}` } : {} },
+      body: JSON.stringify({ path, since: Math.floor(Date.now() / 1e3) - days * 86400 }),
+      signal: AbortSignal.timeout(NEUROSKILL_TIMEOUT_MS)
+    });
+    if (res.status === 401) return { ok: false, error: `the NeuroSkill app refused the token in ${getDaemonTokenPath()}` };
+    if (!res.ok) return { ok: false, error: `brain file: HTTP ${res.status}` };
+    const data = await res.json();
+    return { ok: true, data, text: JSON.stringify(data, null, 2) };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
 async function runNeuroSkill(args) {
+  if (args[0] === "brain" && args[1] === "file") return fileStatsDirect(args);
   try {
     const localBin = getLocalNeuroSkillBinPath();
     const hasLocalBin = existsSync3(localBin);
@@ -1911,8 +1939,8 @@ function detectSignals(lp) {
 }
 
 // src/neuroskill/context.ts
-import { existsSync as existsSync4, readFileSync as readFileSync4 } from "node:fs";
-import { dirname, join as join4 } from "node:path";
+import { existsSync as existsSync4, readFileSync as readFileSync4, statSync } from "node:fs";
+import { basename, dirname, join as join4, resolve } from "node:path";
 import { homedir as homedir4 } from "node:os";
 import { fileURLToPath } from "node:url";
 var BUNDLED_SKILLS_ROOT = join4(
@@ -1957,6 +1985,18 @@ function warmCompareInBackground() {
     compareCache.pending = void 0;
   });
 }
+function mentionedFiles(prompt, cwd = process.cwd()) {
+  const out = [];
+  for (const m of prompt.matchAll(/(?:^|[\s`'"(])((?:[\w.~-]+\/)*[\w.-]+\.[A-Za-z0-9]{1,8})(?=$|[\s`'"),:;!?])/g)) {
+    const p = resolve(cwd, m[1].replace(/^~(?=\/)/, process.env.HOME ?? "~"));
+    try {
+      if (!out.includes(p) && statSync(p).isFile()) out.push(p);
+    } catch {
+    }
+    if (out.length === 2) break;
+  }
+  return out;
+}
 async function selectContextualData(prompt) {
   const lp = prompt.toLowerCase();
   const s = detectSignals(lp);
@@ -1973,6 +2013,9 @@ ${skillContent}`);
   const queue = [];
   const enqueue = (label2, ...args) => queue.push({ label: label2, args });
   const searchLabels = (label2, query, k = "5") => enqueue(label2, "search-labels", query, "--k", k);
+  for (const file of mentionedFiles(prompt)) {
+    enqueue(`File: ${basename(file)} (last 7 days)`, "brain", "file", file, "--days", "7");
+  }
   if (s.sleep) {
     enqueue("Sleep Staging (last 24 h)", "sleep");
     enqueue("Sleep Schedule", "sleep-schedule");
@@ -2467,6 +2510,16 @@ async function registerSkillLlmProvider(modelRegistry) {
       }
     } catch {
     }
+    if (models.length === 0) {
+      try {
+        const catRes = await fetch(`${baseUrl}/v1/llm/catalog`, { signal: AbortSignal.timeout(2e3), headers: hdrs });
+        const cat = await catRes.json();
+        const llms = (cat.entries ?? []).filter((e) => e.filename && !e.is_mmproj);
+        const pick = llms.find((e) => e.filename === cat.active_model) ?? llms.find((e) => e.recommended) ?? llms[0];
+        if (pick?.filename) models.push(localModelEntry(pick.filename));
+      } catch {
+      }
+    }
     if (models.length === 0) return false;
     modelRegistry.registerProvider("skill-llm", {
       baseUrl: `${baseUrl}/v1`,
@@ -2517,6 +2570,59 @@ async function autoBootSkillLlmIfConfigured() {
 async function getSkillServerBaseUrl() {
   const port = await discoverSkillServer() ?? getSkillPort();
   return `http://127.0.0.1:${port}`;
+}
+async function ensureSkillLlm(onStep, signal) {
+  const baseUrl = await getSkillServerBaseUrl();
+  const hdrs = authHeaders();
+  const status = await fetch(`${baseUrl}/v1/llm/server/status`, { headers: hdrs, signal: AbortSignal.timeout(3e3) }).then((r) => r.json()).catch(() => void 0);
+  if (status?.status === "running") return;
+  const resp = await fetch(`${baseUrl}/v1/llm/ensure`, {
+    method: "POST",
+    headers: { ...hdrs, Accept: "text/event-stream" },
+    signal
+  });
+  if (!resp.ok || !resp.body) throw new Error(`NeuroSkill app answered HTTP ${resp.status}`);
+  const samples = [];
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buf += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      let p;
+      try {
+        p = JSON.parse(line.slice(5));
+      } catch {
+        continue;
+      }
+      if (p.error) throw new Error(p.error);
+      if (p.phase === "ready") return;
+      if (p.phase === "download") {
+        const doneMb = p.done_mb ?? 0;
+        const total = p.total_mb ?? 0;
+        const now = Date.now();
+        samples.push({ t: now, mb: doneMb });
+        while (samples.length > 2 && now - samples[0].t > 1e4) samples.shift();
+        const rate = samples.length > 1 ? (doneMb - samples[0].mb) / ((now - samples[0].t) / 1e3) : 0;
+        const left = rate > 0.01 ? `, about ${formatWait((total - doneMb) / rate)} left` : "";
+        onStep(`Downloading ${p.model} \u2014 ${Math.round((p.progress ?? 0) * 100)}% (${doneMb}/${total} MB${left})`);
+      } else if (p.phase === "loading") {
+        onStep(`Loading ${p.model}\u2026 ${p.elapsed_secs ?? 0} s`);
+      }
+    }
+  }
+}
+function formatWait(secs) {
+  const s = Math.max(1, Math.round(secs));
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
 // src/model-config.ts
@@ -2803,12 +2909,12 @@ var webSearchTool = {
 // src/tools/protocol.ts
 import { Type as Type3 } from "typebox";
 function sleep(ms, signal) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve2, reject) => {
     if (signal?.aborted) {
       reject(new DOMException("Aborted", "AbortError"));
       return;
     }
-    const id = setTimeout(resolve, ms);
+    const id = setTimeout(resolve2, ms);
     signal?.addEventListener(
       "abort",
       () => {
@@ -3561,7 +3667,7 @@ async function neuroloopExtension(pi) {
     let statusResult = { ok: false };
     if (exgWs && exgWs.readyState === WS.OPEN) {
       try {
-        const wsData = await new Promise((resolve, reject) => {
+        const wsData = await new Promise((resolve2, reject) => {
           const timeout = setTimeout(() => reject(new Error("ws status timeout")), 5e3);
           const handler = (raw) => {
             try {
@@ -3569,7 +3675,7 @@ async function neuroloopExtension(pi) {
               if (m.command === "status") {
                 clearTimeout(timeout);
                 exgWs.off("message", handler);
-                resolve(m);
+                resolve2(m);
               }
             } catch {
             }
@@ -4261,7 +4367,6 @@ ${result.error}` : result.message, "error");
           if (r.ok) {
             const status = await r.json();
             if (status.status === "stopped") {
-              uiNotify?.("LLM server is stopped \u2014 use /llm start to load a model", "warning");
               try {
                 await fetch(`${baseUrl}/v1/llm/server/start`, {
                   method: "POST",
@@ -4522,6 +4627,7 @@ ${result.error}` : result.message, "error");
         { name: "health", description: "HealthKit data queries" },
         { name: "sleep", description: "Sleep staging" },
         { name: "compare", description: "Compare EXG sessions" },
+        { name: "file", description: "One file's time, edits and focus" },
         { name: "toasts", description: "Toggle brain state notifications" },
         { name: "help", description: "Show all commands" }
       ];
@@ -4810,6 +4916,16 @@ ${result.text}
     sessionModelRegistry = null;
     sessionCtx.ui.setHeader(void 0);
     sessionCtx.ui.setFooter(void 0);
+  });
+  pi.on("before_provider_request", async (_event, ctx) => {
+    if (ctx.model?.provider !== "skill-llm") return;
+    try {
+      await ensureSkillLlm((line) => ctx.ui.setWorkingMessage(line), ctx.signal);
+    } catch (err) {
+      ctx.ui.notify(`NeuroSkill model: ${err instanceof Error ? err.message : String(err)}`, "error");
+    } finally {
+      ctx.ui.setWorkingMessage("thinking\u2026");
+    }
   });
   pi.on("before_agent_start", () => {
     if (exgEnabled && !exgWs) connectExgWs();
@@ -5326,6 +5442,19 @@ ${result.text}
     handler: async (_args, handlerCtx) => {
       handlerCtx.ui.notify("Running compare \u2014 this may take up to 60 s \u2026", "info");
       await neuroCmd(["compare"], "\u{1F500} Session Comparison", handlerCtx);
+    }
+  });
+  pi.registerCommand("file", {
+    description: "One file's time, edits and focus \xB7 /file <path> [days]",
+    handler: async (args, handlerCtx) => {
+      const parts = args.trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) {
+        handlerCtx.ui.notify("Usage: /file <path> [days]", "warning");
+        return;
+      }
+      const days = parts[1] && /^\d+$/.test(parts[1]) ? parts[1] : "7";
+      const file = resolvePath(process.cwd(), parts[0]);
+      await neuroCmd(["brain", "file", file, "--days", days], `\u{1F4C4} ${basename2(file)} \u2014 last ${days} days`, handlerCtx);
     }
   });
   pi.registerCommand("health", {
@@ -6174,7 +6303,7 @@ async function createLoader(cwd) {
       return {
         agentsFiles: [
           ...base.agentsFiles,
-          { path: `${basename(NEUROLOOP_DIR2)}/NEUROLOOP.md`, content: note }
+          { path: `${basename3(NEUROLOOP_DIR2)}/NEUROLOOP.md`, content: note }
         ]
       };
     },

@@ -7,8 +7,8 @@
  * here is additive.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
@@ -97,6 +97,21 @@ export function warmCompareInBackground(): void {
  * Decide which additional neuroskill commands to run based on the user's prompt,
  * then return labelled text blocks for each.
  */
+/** Up to two files on disk the prompt names (relative to the working directory). */
+export function mentionedFiles(prompt: string, cwd = process.cwd()): string[] {
+	const out: string[] = [];
+	for (const m of prompt.matchAll(/(?:^|[\s`'"(])((?:[\w.~-]+\/)*[\w.-]+\.[A-Za-z0-9]{1,8})(?=$|[\s`'"),:;!?])/g)) {
+		const p = resolve(cwd, m[1].replace(/^~(?=\/)/, process.env.HOME ?? "~"));
+		try {
+			if (!out.includes(p) && statSync(p).isFile()) out.push(p);
+		} catch {
+			// Not a file here.
+		}
+		if (out.length === 2) break;
+	}
+	return out;
+}
+
 export async function selectContextualData(prompt: string): Promise<string[]> {
 	const lp = prompt.toLowerCase();
 	const s = detectSignals(lp);
@@ -122,6 +137,13 @@ export async function selectContextualData(prompt: string): Promise<string[]> {
 
 	const searchLabels = (label: string, query: string, k = "5") =>
 		enqueue(label, "search-labels", query, "--k", k);
+
+	// ─────────────────────────────────────────────────────────────────────────
+	// 0. FILES the prompt names: their time, edits and EEG focus (last 7 days)
+	// ─────────────────────────────────────────────────────────────────────────
+	for (const file of mentionedFiles(prompt)) {
+		enqueue(`File: ${basename(file)} (last 7 days)`, "brain", "file", file, "--days", "7");
+	}
 
 	// ─────────────────────────────────────────────────────────────────────────
 	// 1. SLEEP

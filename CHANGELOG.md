@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/file <path> [days]`: one file's time and sessions, lines added/removed and undos, EEG focus and mood on it beside your overall focus, per day, and AI suggestions (NeuroSkill's new `/brain/file-stats`, asked directly, so it works whatever neuroskill CLI is installed).
+- The NeuroSkill token is found where the app writes it, including under `SKILL_DAEMON_CONFIG_ROOT` (`XDG_CONFIG_HOME` now counts on Linux only, as in the app).
+- Files the prompt names (`src/main.ts`, `` `package.json` ``) that exist in the working directory have their last 7 days added to the agent's context, up to two per prompt.
+
 ### Changed
 
 - Moved to the pi agent packages' new home, `@earendil-works/pi-coding-agent` / `pi-tui` / `pi-ai` 1.11 (from `@mariozechner/*` 0.64, which is deprecated and has unfixed security advisories). Models and API keys now go through pi's `ModelRuntime`, sessions through its session runtime, so `/new`, `/resume` and `/fork` rebuild neuroloop's skills and context for the session's directory.

@@ -17,7 +17,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
@@ -48,7 +48,7 @@ import WS from "ws";
 import { runNeuroSkill, createLabel, selectContextualData, warmCompareInBackground, getSkillPort, setSkillPort, discoverSkillServer, checkAuthStatus, getAuthStatus, getDaemonTokenPath } from "./neuroskill/index.ts";
 import { syncSkillsFromGitHub } from "./skills-sync.ts";
 import { getRuntimeVersionState, refreshRuntimeVersions, type RuntimeVersionState } from "./runtime-updates.ts";
-import { registerSkillLlmProvider, startSkillLlmServer, getSkillServerBaseUrl, authHeaders } from "./skill-llm.ts";
+import { registerSkillLlmProvider, startSkillLlmServer, getSkillServerBaseUrl, authHeaders, ensureSkillLlm } from "./skill-llm.ts";
 import { MODEL_CONFIG_PATH, openModelsFileInSystem, readModelsFile, upsertProviderModel, writeModelsFile } from "./model-config.ts";
 import { MEMORY_PATH, readMemory, writeMemory } from "./memory.ts";
 import { webFetchTool } from "./tools/web-fetch.ts";
@@ -1260,7 +1260,6 @@ Available commands and typical args:
 					if (r.ok) {
 						const status = (await r.json()) as { status: string; model_name?: string };
 						if (status.status === "stopped") {
-							uiNotify?.("LLM server is stopped — use /llm start to load a model", "warning");
 							// Auto-start: try to start the server so chat works immediately
 							try {
 								await fetch(`${baseUrl}/v1/llm/server/start`, {
@@ -1561,6 +1560,7 @@ Available commands and typical args:
 				{ name: "health",        description: "HealthKit data queries" },
 				{ name: "sleep",         description: "Sleep staging" },
 				{ name: "compare",       description: "Compare EXG sessions" },
+				{ name: "file",          description: "One file's time, edits and focus" },
 				{ name: "toasts",        description: "Toggle brain state notifications" },
 				{ name: "help",          description: "Show all commands" },
 			];
@@ -1904,6 +1904,20 @@ Available commands and typical args:
 		sessionModelRegistry = null;
 		sessionCtx.ui.setHeader(undefined);
 		sessionCtx.ui.setFooter(undefined);
+	});
+
+	// ── 4c'. Ask → answer with the NeuroSkill model ─────────────────────────
+	// Before each request to it: the app downloads the model if missing and
+	// loads it; each step shows in the working message, with the time left.
+	pi.on("before_provider_request", async (_event, ctx) => {
+		if (ctx.model?.provider !== "skill-llm") return;
+		try {
+			await ensureSkillLlm((line) => ctx.ui.setWorkingMessage(line), ctx.signal);
+		} catch (err) {
+			ctx.ui.notify(`NeuroSkill model: ${err instanceof Error ? err.message : String(err)}`, "error");
+		} finally {
+			ctx.ui.setWorkingMessage("thinking…");
+		}
 	});
 
 	// ── 4d. No-op: WS stream keeps metrics live; agent turns need no extra poll ─
@@ -2510,6 +2524,21 @@ Available commands and typical args:
 		handler: async (_args, handlerCtx) => {
 			handlerCtx.ui.notify("Running compare — this may take up to 60 s …", "info");
 			await neuroCmd(["compare"], "🔀 Session Comparison", handlerCtx);
+		},
+	});
+
+	// /file <path> [days] — one file: time, edits, EEG focus there vs. overall
+	pi.registerCommand("file", {
+		description: "One file's time, edits and focus · /file <path> [days]",
+		handler: async (args, handlerCtx) => {
+			const parts = args.trim().split(/\s+/).filter(Boolean);
+			if (!parts.length) {
+				handlerCtx.ui.notify("Usage: /file <path> [days]", "warning");
+				return;
+			}
+			const days = parts[1] && /^\d+$/.test(parts[1]) ? parts[1] : "7";
+			const file = resolvePath(process.cwd(), parts[0]);
+			await neuroCmd(["brain", "file", file, "--days", days], `📄 ${basename(file)} — last ${days} days`, handlerCtx);
 		},
 	});
 
